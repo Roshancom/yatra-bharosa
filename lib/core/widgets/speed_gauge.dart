@@ -7,11 +7,7 @@ import '../theme/app_colors.dart';
 
 /// Half-circle speedometer gauge (0 to 120 km/h) with 14px round-capped arcs.
 class SpeedGauge extends StatelessWidget {
-  const SpeedGauge({
-    super.key,
-    required this.speedKmh,
-    this.maxSpeedKmh = 120,
-  });
+  const SpeedGauge({super.key, required this.speedKmh, this.maxSpeedKmh = 120});
 
   final int speedKmh;
   final int maxSpeedKmh;

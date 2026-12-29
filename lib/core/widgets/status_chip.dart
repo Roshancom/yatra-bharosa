@@ -4,12 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-enum StatusChipTone {
-  live,
-  scheduled,
-  warning,
-  offline,
-}
+enum StatusChipTone { live, scheduled, warning, offline }
 
 /// Compact pill chip for trip status (Live, Scheduled, Warning/SMS, Offline/SOS).
 class StatusChip extends StatelessWidget {

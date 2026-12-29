@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../domain/app_mode.dart';
 
 /// Mode-aware card container: tinted in Yatri mode, white with soft shadow in Abhibhavak mode.
 class AppCard extends StatelessWidget {
@@ -28,10 +28,11 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAbhibhavak = mode == AppMode.abhibhavak;
-    final resolvedBg = backgroundColor ??
+    final resolvedBg =
+        backgroundColor ??
         (isAbhibhavak ? AppColors.white : AppColors.cardTint);
-    final resolvedShadow = boxShadow ??
-        (isAbhibhavak ? AppColors.abhibhavakCardShadow : null);
+    final resolvedShadow =
+        boxShadow ?? (isAbhibhavak ? AppColors.abhibhavakCardShadow : null);
 
     final decoration = BoxDecoration(
       color: resolvedBg,
@@ -41,11 +42,7 @@ class AppCard extends StatelessWidget {
     );
 
     if (onTap == null) {
-      return Container(
-        padding: padding,
-        decoration: decoration,
-        child: child,
-      );
+      return Container(padding: padding, decoration: decoration, child: child);
     }
 
     return Container(
@@ -56,10 +53,7 @@ class AppCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );

@@ -4,11 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-enum PrimaryButtonVariant {
-  filledNavy,
-  filledTeal,
-  outlinedNavy,
-}
+enum PrimaryButtonVariant { filledNavy, filledTeal, outlinedNavy }
 
 /// Standard full-width action button (min height 52, radius 14).
 class PrimaryButton extends StatelessWidget {

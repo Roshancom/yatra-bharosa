@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/models.dart';
 import '../theme/app_theme.dart';
 import 'app_card.dart';
+import '../domain/app_mode.dart';
 
 /// Compact metric card displaying an uppercase label and a bold navy value.
 class StatCard extends StatelessWidget {
@@ -26,15 +26,9 @@ class StatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: AppTheme.labelUppercase,
-          ),
+          Text(label.toUpperCase(), style: AppTheme.labelUppercase),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: AppTheme.bigNumber,
-          ),
+          Text(value, style: AppTheme.bigNumber),
         ],
       ),
     );

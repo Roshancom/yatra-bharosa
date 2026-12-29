@@ -1,0 +1,9 @@
+{
+  "APP_ENV": "dev",
+  "SUPABASE_URL": "",
+  "SUPABASE_PUBLISHABLE_KEY": "",
+  "USE_DEMO_DATA": "true",
+  "PHONE_AUTH_ENABLED": "false",
+  "OSM_TILE_URL": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "OSM_USER_AGENT_PACKAGE": "com.yatrabharosa.yatra_bharosa"
+}
