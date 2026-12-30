@@ -1,16 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../data/models.dart';
 import '../theme/app_colors.dart';
+import '../domain/app_mode.dart';
 
 /// Top segmented control switching between Yatri and Abhibhavak modes.
 class ModeSwitch extends StatelessWidget {
-  const ModeSwitch({
-    super.key,
-    required this.mode,
-    required this.onChanged,
-  });
+  const ModeSwitch({super.key, required this.mode, required this.onChanged});
 
   final AppMode mode;
   final ValueChanged<AppMode> onChanged;

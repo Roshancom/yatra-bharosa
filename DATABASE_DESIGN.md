@@ -63,6 +63,7 @@ create table public.profiles (
   id                      uuid primary key references auth.users(id) on delete cascade,
   full_name               text not null check (char_length(full_name) between 1 and 100),
   phone_e164              text unique,              -- set by trigger from auth.users.phone, never by client
+  contact_phone           text check (contact_phone ~ '^\+[1-9][0-9]{6,14}$'),  -- unverified number the user typed; display only
   city                    text check (char_length(city) <= 80),
   emergency_contact_name  text check (char_length(emergency_contact_name) <= 100),
   emergency_contact_phone text check (emergency_contact_phone ~ '^\+[1-9][0-9]{6,14}$'),
@@ -72,9 +73,12 @@ create table public.profiles (
 );
 ```
 - Trigger `on_auth_user_phone_change` (security definer) keeps `phone_e164 = auth.users.phone`.
-- Column privileges: `revoke update (phone_e164, id, created_at) on public.profiles from authenticated;`
+- Column privileges: clients can insert `id, full_name, contact_phone, city, emergency_contact_phone` and update everything except `id`, `created_at` and `phone_e164`.
+- **Implemented in P3:** `supabase/migrations/20261222000000_create_profiles.sql`, tested by `supabase/tests/run_rls_tests.sh`. Differences from the sketch above: `emergency_contact_name` and `avatar_path` are not created yet (the UI collects only an emergency phone; avatars come with Storage), and `contact_phone` was added because email sign-ups have no verified phone. RLS is forced, and no delete policy exists.
 
 ### 3.3 `guardian_links`: consent-based relationships
+
+> **Superseded (2026-12-22):** implemented as `family_invites` + `family_links` with one-time invite codes instead of phone invites. See §8.
 
 ```sql
 create table public.guardian_links (
@@ -170,6 +174,8 @@ create unique index one_active_trip_per_user on public.trips (yatri_id) where st
 `last_*` columns are maintained **only** by the `ingest_location_points` RPC. They are revoked from direct client update.
 
 ### 3.6 `trip_guardians`: explicit per-trip sharing
+
+> **Implemented as `trip_shares`** (§8).
 
 ```sql
 create table public.trip_guardians (
@@ -352,7 +358,7 @@ alter publication supabase_realtime add table public.trips, public.trip_events, 
 
 ## 7. Local database (Drift / SQLite)
 
-File: `lib/core/database/app_database.dart`. Schema versioned with Drift `MigrationStrategy` and `drift_dev schema dump` snapshots plus generated migration tests.
+File: `lib/core/database/app_database.dart`. **Implemented (schema v2):** `kv` (as `key_value_entries`), `local_trips` and `local_location_points` (see `tables/trip_tables.dart`). `local_trips` also has `owner_id` (the auth user) for per-account scoping on shared phones, plus `segment`, `paused_total_ms`, `distance_meters`, `point_count` and `last_point_at_ms`. The other tables below are still planned. Schema versioned with Drift `MigrationStrategy` and `drift_dev schema dump` snapshots plus generated migration tests.
 
 | Table | Purpose | Key columns |
 |---|---|---|
@@ -373,3 +379,22 @@ Indexes: `local_location_points(sync_status, recorded_at)`, `local_location_poin
 - Uploads select `pending` rows **ordered by `recorded_at` ascending**, in batches of at most 200. Rows are marked `synced` **only for ids the server confirms** (see API_DESIGN §4.3).
 - Synced points are pruned locally 7 days after their trip is completed.
 - Store `DateTime` as UTC epoch ms. Format for display only in the presentation layer, in the device's local time zone (Nepal Time, +05:45).
+
+## 8. Family sharing as implemented (migration `20261223000000_family_sharing.sql`)
+
+Deviations from §3.3–3.7, and why:
+
+- **Invite codes instead of phone invites.** `family_invites` stores only a SHA-256 hash of a one-time code (`XXXXX-XXXXX`, about 50 bits, from `gen_random_uuid()` bytes). Codes expire after 48 h, and an inviter can have at most 10 open. The code is shown once to the inviter, who hands it over in person or by message. This works without phone sign-in (still behind a flag) and never reveals whether a phone number has an account. Wrong codes are counted in `invite_attempts`: 10 per hour per user, then `rate_limited`.
+- **`family_links`** (traveller → guardian, one active link per pair, `revoked_at`). **A link grants nothing by itself.**
+- **`trips`** (server copy of a *shared* trip only; `id` = the phone's trip id). It holds the latest position (`last_lat/lng/accuracy_m/speed_mps/point_at`), `last_synced_at` and `point_count`, all maintained by `ingest_location_points`.
+- **`trip_shares`** (trip, guardian, link, `shared_at`, `revoked_at`, `revoke_reason` = stopped | ended | unlinked). The guardian can still read their own revoked row, which holds no location, so the app can say *why* access ended.
+- **`location_points`**: `id` = the phone's point id, so re-sending is a no-op.
+
+**Access rule** (`can_view_trip`, used by the RLS on `trips` and `location_points`): the owner, or a guardian with an active share **and** an active link of the same traveller, and only while the trip is `active`. Stopping sharing, removing the link or ending the trip each remove access at once, including over Realtime.
+
+**Writes** go only through `security definer` RPCs (`search_path=''`, each checks `auth.uid()`). No table has insert, update or delete grants. RLS is forced on all six tables; `anon` has no access; the `code_hash` column is not readable. 56 SQL checks in `supabase/tests/family_sharing_rls_test.sql` (including late and out-of-order backlog uploads and resends) cover traveller A, family member B and stranger C.
+
+Local (Drift schema v3): `local_trips.share_state` (none | active | stop_pending | end_pending | stopped) and `last_uploaded_at_ms`. `local_location_points.sync_status` is pending | synced | rejected.
+
+Schema v4 adds the plan made on Start travel to `local_trips`: `origin_lat/lng`, `destination_lat/lng`, `planned_distance_m`, `planned_duration_s` (all nullable: a trip can start offline from names only) and `share_with` (JSON array of the family members last chosen, so a failed share can be repeated; it grants no access). These columns exist only on the phone; the server's `trips` table does not have them.
+

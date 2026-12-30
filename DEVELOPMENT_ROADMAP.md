@@ -40,7 +40,7 @@ lib/
 ├── core/
 │   ├── config/env.dart           reads --dart-define values (URL, publishable key)
 │   ├── database/                 Drift AppDatabase, tables, migrations
-│   ├── error/                    AppFailure, Result, error mapping
+│   ├── error/                    AppFailure, ErrorMapper, ErrorReporter
 │   ├── router/app_router.dart    (v1, new redirect logic)
 │   ├── theme/                    (v1, unchanged)
 │   ├── widgets/                  (v1, unchanged; AsyncValueView added)
@@ -104,7 +104,7 @@ Tooling: Supabase CLI (local stack, migrations, `supabase test db`), Docker (for
 
 Each phase lists its **files**, **database changes**, **tests** and **exit criteria**. A phase is done only when `flutter analyze` is clean, all tests pass, and the exit criteria have been checked on a real Android device where noted.
 
-### P0 — Baseline and setup (½ day)
+### P0 — Baseline and setup (½ day) — ✅ done 2026-12-22
 - Copy `../yatra-bharosa` into `yatra-bharosa-v2/`, without `build/` or `.dart_tool/`, and keep `CLAUDE.md` and these docs. *(Needs your confirmation; see Audit §9.1.)*
 - `git init`, then make the **first commit of the untouched v1 code** so every later change is reviewable.
 - Bundle Inter font files in `assets/fonts/`, register them in `pubspec.yaml`, and set `GoogleFonts.config.allowRuntimeFetching = false`.
@@ -112,7 +112,7 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - Rewrite the README and pubspec description.
 - **Exit:** the app runs as it does in v1 with **airplane mode on** (fonts render). Analyzer is clean and 8/8 tests pass.
 
-### P1 — Architecture refactor, no behaviour change (2–3 days)
+### P1 — Architecture refactor, no behaviour change (2–3 days) — ✅ done 2026-12-22 (see ARCHITECTURE.md; ADR-04 and ADR-05 record the deviations)
 - Move code into the feature folders (§2). Split `app_providers.dart` per feature.
 - Create domain entities that use `DateTime` (no `Color`, no time-label strings). Presentation mappers produce labels and avatar colours, for example colour derived from a hash of the id.
 - Make repository interfaces async (`Future`/`Stream`, API_DESIGN §10).
@@ -129,7 +129,10 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - pgTAP RLS tests for every table (DATABASE_DESIGN §6).
 - **Exit:** `supabase db reset && supabase test db` passes and `supabase db lint` is clean. The Supabase advisor reports no security warnings.
 
-### P3 — Authentication and profiles (2–3 days)
+### P3 — Authentication and profiles (2–3 days) — 🟡 code done 2026-12-22, backend not applied yet
+**Status.** Built per the later brief (email + password first, phone OTP "where configured"), which changes the plan below: see ARCHITECTURE ADR-14 to ADR-17. Done: registration, email verification and password reset by emailed code, email sign-in, optional phone OTP (`PHONE_AUTH_ENABLED`), Keystore session persistence, route protection, profile create/edit/cache, sign out, the `profiles` migration with RLS and its tests. **Still open:** apply the migration and configure Auth on a live Supabase project (supabase/README.md), then the device exit test below; real photo upload; account deletion.
+
+(Original plan, kept for the open items:)
 - Configure the SMS provider in Supabase Auth, and test delivery to NTC and Ncell numbers before building UI against it.
 - `LoginScreen`: one phone field, then a real OTP request and verify, with a resend timer and error states. Remove the Gmail field and the any-6-digits dialog.
 - Merge "Create profile" and "I already have a profile" into the same OTP flow. After verification, the router sends users with no profile to `CreateProfileScreen`. **Remove the "Sita Sharma" prefills**; the phone is shown read-only from the session.
@@ -140,6 +143,7 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - **Exit:** on a device, sign in with a real phone number, kill the app, reopen, and you are still signed in with your own profile.
 
 ### P4 — Guardian invites and linking (2 days)
+> **Status (2026-12-22): implemented with one-time invite codes** instead of phone invites (DATABASE_DESIGN §8, ADR-21). The demo guardians and the default selection are removed. **Still open:** the two-device test on a live Supabase project, and an offline cache of the family list.
 - The Start Travel "Add by phone number" dialog now **sends an invite** (`guardian_links` insert).
 - Guardian list shows pending and accepted. Only accepted guardians are selectable for a trip. Remove the default `{'sunita','rajan'}` selection.
 - Abhibhavak "Following" tab: pending invites section with Accept/Decline. Revoke from either side.
@@ -147,6 +151,8 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - **Exit:** two real accounts on two devices. A invites B, B accepts, and both see the link. An unlinked third account sees nothing (verified by RLS tests too).
 
 ### P5 — Trip lifecycle, offline-first (3 days)
+> **Status (2026-12-22): local part done.** Start/pause/resume/end, history and detail are on Drift and survive restarts. Still open: `outbox` (P7), places from the database, "Report delay".
+
 - `TripRepository` writes trips to Drift plus the `outbox` (`start_trip`, `set_delay`, `end_trip`). The UI reads from Drift streams.
 - Start Travel picks origin/destination from the cached `places` (the `InteractiveNepalMap` is fed from the database, with no Dart coordinates), loads the route and checkpoints when one exists, and shows "approx." distance otherwise. Remove the fixed 200 km preview.
 - Live Trip starts at **0 km at the real start time**. Remove the "mock trip if navigated directly" fallback; without an active trip it redirects to `/yatri`.
@@ -155,6 +161,8 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - **Exit:** start a trip in airplane mode, kill the app, reopen, and the trip is still active.
 
 ### P6 — Real GPS tracking (4–5 days, highest technical risk)
+> **Status (2026-12-22): implemented with `flutter_foreground_task`** (ADR-18). Verified with unit/widget tests and on the emulator with simulated GPS. **Still open:** the physical-device screen-off spike on Xiaomi/Samsung, and battery level.
+
 - Manifest: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `WAKE_LOCK`. `ACCESS_BACKGROUND_LOCATION` is **not** added unless the spike below proves it is needed.
 - Permission flow: an explanatory screen before the system prompt, handling of denied and permanently denied, links to settings, and a request for a battery-optimisation exemption with an explanation.
 - `LocationTracker` uses geolocator's position stream with an **Android foreground notification** ("Yatra Bharosa is sharing your trip"), started from the visible app. Settings: high accuracy, distance filter about 25 m, interval about 15 s. Make these configurable.
@@ -164,6 +172,9 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - **Exit:** a real road trip (or a long walk) records a continuous, ordered track with the screen off and airplane mode on throughout.
 
 ### P7 — Sync engine (3 days)
+> **Status (2026-12-22): done for shared trips** (ADR-23).
+> - Done: ordered batches, confirmed-id marking, dedupe, backoff with jitter, connectivity trigger, timeouts, status UI, restart persistence. Tested in unit, integration (SQLite file), SQL and emulator (airplane mode) runs.
+> - **Not done:** uploading trips that are not shared (no server copy by design so far), a WorkManager job for when the app process is gone, and a run against a live Supabase.
 - Implement `SyncEngine` exactly as in API_DESIGN §8: mutex, outbox before points before events, batches of 200 oldest-first, mark only server-confirmed ids, exponential backoff, typed failures.
 - Triggers: connectivity change plus reachability check, a 30 s timer during trips, app resume, and a WorkManager 15-min periodic job.
 - `ConnectivityStatusCard` becomes read-only: real online/offline state, pending count and **server** `last_synced_at`.
@@ -171,6 +182,9 @@ Each phase lists its **files**, **database changes**, **tests** and **exit crite
 - **Exit:** an offline trip syncs completely after reconnecting. The server row count equals the local count, and `recorded_at` order is preserved.
 
 ### P8 — Guardian live view (3 days)
+> **Status (2026-12-22): core implemented** (ADR-21/22).
+> - Shared trips are uploaded (a subset of P7). Guardians see "Shared with you" and a live OSM view over Realtime, with last location, last synced time, connection status and a revocation screen. The demo Following and Map screens are removed.
+> - **Still open:** the two-device test on a live Supabase project, the "Call" button, an offline snapshot cache, and real Abhibhavak history.
 - `FollowRepository`: REST plus Realtime (API_DESIGN §5), with a Drift snapshot cache for when the guardian is offline.
 - Rebuild `followedYatrisProvider` from real data. **Remove the own-trip injection and the `'sita'` ids.**
 - `AbhibhavakMapScreen`: `flutter_map` with OSM tiles, using a proper `userAgentPackageName` and respecting the OSM tile usage policy (no bulk prefetching). The polyline comes from `location_points`, and the marker from `trips.last_*`. Keep `RouteMap` as the schematic fallback when tiles fail to load.
