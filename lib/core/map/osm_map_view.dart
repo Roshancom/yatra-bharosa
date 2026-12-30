@@ -23,6 +23,9 @@ class OsmMapView extends ConsumerWidget {
     this.controller,
     this.showTiles = true,
     this.onMapReady,
+    this.onTap,
+    this.onUserMove,
+    this.interactionFlags = InteractiveFlag.all & ~InteractiveFlag.rotate,
   });
 
   final GeoPoint initialCenter;
@@ -35,6 +38,16 @@ class OsmMapView extends ConsumerWidget {
   /// Called once the map can be moved through [controller].
   final VoidCallback? onMapReady;
 
+  /// Called with the tapped position.
+  final ValueChanged<GeoPoint>? onTap;
+
+  /// Called with the new centre while the user (not [controller]) moves the
+  /// map.
+  final ValueChanged<GeoPoint>? onUserMove;
+
+  /// Allowed gestures, as `InteractiveFlag`s.
+  final int interactionFlags;
+
   /// Extra flutter_map layers (markers, polylines) drawn above the tiles.
   final List<Widget> layers;
   final MapController? controller;
@@ -43,6 +56,21 @@ class OsmMapView extends ConsumerWidget {
   final bool showTiles;
 
   static LatLng toLatLng(GeoPoint p) => LatLng(p.latitude, p.longitude);
+
+  /// The camera position that shows all of [points].
+  static CameraFit fitTo(List<GeoPoint> points) => CameraFit.coordinates(
+    coordinates: [for (final p in points) toLatLng(p)],
+    padding: const EdgeInsets.all(36),
+    maxZoom: 17,
+  );
+
+  /// The world repeats sideways, so a longitude can leave -180..180.
+  static GeoPoint toGeoPoint(LatLng p) => GeoPoint(
+    p.latitude.clamp(-90.0, 90.0),
+    p.longitude >= -180 && p.longitude <= 180
+        ? p.longitude
+        : (p.longitude + 180) % 360 - 180,
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,18 +83,18 @@ class OsmMapView extends ConsumerWidget {
         initialCenter: toLatLng(initialCenter),
         initialZoom: initialZoom,
         initialCameraFit: fit != null && fit.toSet().length >= 2
-            ? CameraFit.coordinates(
-                coordinates: [for (final p in fit) toLatLng(p)],
-                padding: const EdgeInsets.all(36),
-                maxZoom: 17,
-              )
+            ? fitTo(fit)
             : null,
         onMapReady: onMapReady,
+        onTap: onTap == null ? null : (_, p) => onTap!(toGeoPoint(p)),
+        onPositionChanged: onUserMove == null
+            ? null
+            : (camera, hasGesture) {
+                if (hasGesture) onUserMove!(toGeoPoint(camera.center));
+              },
         maxZoom: config.maxNativeZoom.toDouble(),
         backgroundColor: AppColors.cardTint,
-        interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-        ),
+        interactionOptions: InteractionOptions(flags: interactionFlags),
       ),
       children: [
         if (tiles)

@@ -167,6 +167,18 @@ final class LocationAccessFailure extends AppFailure {
   };
 }
 
+/// GPS recording could not be started on this device or browser.
+final class TrackingFailure extends AppFailure {
+  const TrackingFailure([
+    super.message = 'Recording did not start',
+    Object? cause,
+  ]) : super(cause: cause);
+
+  @override
+  String get userMessage =>
+      'Location recording could not be started. Please try again.';
+}
+
 /// Row Level Security or an ownership check rejected the request.
 final class PermissionDeniedFailure extends AppFailure {
   const PermissionDeniedFailure([
@@ -239,7 +251,7 @@ final class LocalStorageFailure extends AppFailure {
 
 /// The build is missing or has invalid environment configuration.
 final class ConfigurationFailure extends AppFailure {
-  const ConfigurationFailure(super.message);
+  const ConfigurationFailure(super.message, {super.cause});
 
   @override
   String get userMessage => 'The app is not configured correctly.';

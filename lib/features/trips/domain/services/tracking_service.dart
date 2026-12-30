@@ -6,6 +6,10 @@ enum TrackingSignal { pointRecorded, tripPaused, locationOff, locationOn }
 /// Controls the background (foreground-service) tracker that records GPS
 /// points while the app is in the background or closed.
 abstract interface class TrackingServiceController {
+  /// Whether recording continues with the app closed. False in a browser,
+  /// where only the open page can record.
+  bool get recordsInBackground;
+
   Future<bool> isRunning();
 
   /// Starts recording [trip]; throws an `AppFailure` if Android refuses.

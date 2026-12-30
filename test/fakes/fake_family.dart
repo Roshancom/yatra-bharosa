@@ -125,6 +125,9 @@ class FakeTripSharingRemote implements TripSharingRemote {
   /// Thrown by every call while set (e.g. a NetworkFailure for offline).
   AppFailure? failWith;
 
+  /// When set, sharing waits for it (a slow connection).
+  Completer<void>? shareGate;
+
   /// Ids the "server" refuses as invalid.
   final refuse = <String>{};
 
@@ -152,6 +155,7 @@ class FakeTripSharingRemote implements TripSharingRemote {
 
   @override
   Future<void> shareTrip(RecordedTrip trip, Set<String> guardianIds) async {
+    await shareGate?.future;
     _check('share');
     if (ended.contains(trip.id)) {
       throw const ValidationFailure('YB_TRIP_ENDED', 'YB_TRIP_ENDED');

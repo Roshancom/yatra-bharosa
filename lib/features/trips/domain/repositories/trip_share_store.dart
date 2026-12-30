@@ -6,7 +6,12 @@ import '../entities/track_point.dart';
 ///
 /// Device-wide (not scoped to an account): used by the uploader only.
 abstract interface class TripShareStore {
-  Future<void> setShareState(String tripId, ShareState state);
+  /// Saves [state] and, when given, whom the trip is shared with.
+  Future<void> setShareState(
+    String tripId,
+    ShareState state, {
+    Set<String>? shareWith,
+  });
 
   /// Trips whose sharing is not settled on the server (active, stop pending,
   /// end pending), oldest first.

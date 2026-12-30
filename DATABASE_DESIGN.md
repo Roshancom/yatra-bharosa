@@ -396,3 +396,5 @@ Deviations from §3.3–3.7, and why:
 
 Local (Drift schema v3): `local_trips.share_state` (none | active | stop_pending | end_pending | stopped) and `last_uploaded_at_ms`. `local_location_points.sync_status` is pending | synced | rejected.
 
+Schema v4 adds the plan made on Start travel to `local_trips`: `origin_lat/lng`, `destination_lat/lng`, `planned_distance_m`, `planned_duration_s` (all nullable: a trip can start offline from names only) and `share_with` (JSON array of the family members last chosen, so a failed share can be repeated; it grants no access). These columns exist only on the phone; the server's `trips` table does not have them.
+

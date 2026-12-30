@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/domain/geo_point.dart';
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/error/error_mapper.dart';
+import '../../domain/entities/planned_route.dart';
 import '../../domain/entities/recorded_trip.dart';
 import '../../domain/entities/track_point.dart';
 import '../../domain/repositories/recorded_trip_repository.dart';
@@ -120,6 +124,8 @@ class DriftRecordedTripRepository
     required String originLabel,
     required String destinationLabel,
     required DateTime now,
+    PlannedRoute planned = const PlannedRoute(),
+    Set<String> shareWith = const {},
   }) => ErrorMapper.guard(() async {
     final owner = _ownerId;
     if (owner == null) {
@@ -139,8 +145,10 @@ class DriftRecordedTripRepository
       // one statement, so two starts can never both succeed.
       final inserted = await _db.customUpdate(
         'INSERT INTO local_trips (id, owner_id, origin_label, '
-        'destination_label, phase, started_at_ms) '
-        'SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS '
+        'destination_label, phase, started_at_ms, origin_lat, origin_lng, '
+        'destination_lat, destination_lng, planned_distance_m, '
+        'planned_duration_s, share_with) '
+        'SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS '
         "(SELECT 1 FROM local_trips WHERE phase != 'completed')",
         variables: [
           Variable.withString(id),
@@ -149,6 +157,13 @@ class DriftRecordedTripRepository
           Variable.withString(_clip(destination)),
           Variable.withString(_recording),
           Variable.withInt(now.toUtc().millisecondsSinceEpoch),
+          Variable<double>(planned.origin?.latitude),
+          Variable<double>(planned.origin?.longitude),
+          Variable<double>(planned.destination?.latitude),
+          Variable<double>(planned.destination?.longitude),
+          Variable<double>(planned.distanceMeters),
+          Variable<int>(planned.duration?.inSeconds),
+          Variable<String>(_encodeIds(shareWith)),
         ],
         updates: {_trips},
         updateKind: UpdateKind.insert,
@@ -343,6 +358,15 @@ class DriftRecordedTripRepository
   static String _clip(String label) =>
       label.length <= 120 ? label : label.substring(0, 120);
 
+  static String? _encodeIds(Set<String> ids) =>
+      ids.isEmpty ? null : jsonEncode(ids.toList());
+
+  static Set<String> _decodeIds(String? json) =>
+      json == null ? const {} : {...(jsonDecode(json) as List).cast<String>()};
+
+  static GeoPoint? _geoPoint(double? lat, double? lng) =>
+      lat == null || lng == null ? null : GeoPoint(lat, lng);
+
   static DateTime? _time(int? ms) =>
       ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 
@@ -367,6 +391,16 @@ class DriftRecordedTripRepository
       lastPointAt: _time(row.lastPointAtMs),
       shareState: _shareStates[row.shareState] ?? ShareState.none,
       lastUploadedAt: _time(row.lastUploadedAtMs),
+      planned: PlannedRoute(
+        origin: _geoPoint(row.originLat, row.originLng),
+        destination: _geoPoint(row.destinationLat, row.destinationLng),
+        distanceMeters: row.plannedDistanceM,
+        duration: switch (row.plannedDurationS) {
+          null => null,
+          final seconds => Duration(seconds: seconds),
+        },
+      ),
+      shareWith: _decodeIds(row.shareWith),
     );
   }
 
@@ -384,14 +418,22 @@ class DriftRecordedTripRepository
   // --- TripShareStore -------------------------------------------------------
 
   @override
-  Future<void> setShareState(String tripId, ShareState state) =>
-      ErrorMapper.guard(() async {
-        await (_db.update(
-          _trips,
-        )..where((t) => t.id.equals(tripId) & _visible(t))).write(
-          LocalTripsCompanion(shareState: Value(_shareStateNames[state]!)),
-        );
-      });
+  Future<void> setShareState(
+    String tripId,
+    ShareState state, {
+    Set<String>? shareWith,
+  }) => ErrorMapper.guard(() async {
+    await (_db.update(
+      _trips,
+    )..where((t) => t.id.equals(tripId) & _visible(t))).write(
+      LocalTripsCompanion(
+        shareState: Value(_shareStateNames[state]!),
+        shareWith: shareWith == null
+            ? const Value.absent()
+            : Value(_encodeIds(shareWith)),
+      ),
+    );
+  });
 
   @override
   Future<List<RecordedTrip>> tripsWithShareWork() =>

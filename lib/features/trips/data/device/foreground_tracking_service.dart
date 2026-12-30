@@ -42,6 +42,9 @@ class ForegroundTrackingService implements TrackingServiceController {
   StreamController<TrackingSignal>? _signals;
 
   @override
+  bool get recordsInBackground => true;
+
+  @override
   Future<bool> isRunning() => FlutterForegroundTask.isRunningService;
 
   @override
@@ -80,7 +83,7 @@ class ForegroundTrackingService implements TrackingServiceController {
       );
       // Already running (for example a double tap) is not a failure.
       if (error is ServiceAlreadyStartedException) return;
-      throw UnexpectedFailure('Tracking service did not start: $error', error);
+      throw TrackingFailure('Tracking service did not start: $error', error);
     }
   }
 

@@ -20,11 +20,13 @@ import 'package:yatra_bharosa/core/config/app_env.dart';
 import 'package:yatra_bharosa/core/database/app_database.dart';
 import 'package:yatra_bharosa/core/database/database_providers.dart';
 import 'package:yatra_bharosa/features/auth/auth_di.dart';
+import 'package:yatra_bharosa/features/places/places_di.dart';
 import 'package:yatra_bharosa/features/settings/settings_di.dart';
 import 'package:yatra_bharosa/features/trips/data/local/drift_recorded_trip_repository.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
 
 import '../test/fakes/fake_auth_repository.dart';
+import '../test/fakes/fake_places.dart';
 import '../test/fakes/fake_profile_repository.dart';
 import '../test/fakes/in_memory_settings_repository.dart';
 
@@ -57,6 +59,10 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           authRepositoryProvider.overrideWithValue(auth),
           profileRepositoryProvider.overrideWithValue(profiles),
+          placeSearchRepositoryProvider.overrideWithValue(
+            FakePlaceSearchRepository(),
+          ),
+          routeRepositoryProvider.overrideWithValue(FakeRouteRepository()),
           settingsRepositoryProvider.overrideWithValue(
             InMemorySettingsRepository(),
           ),
@@ -99,8 +105,24 @@ void main() {
       'start screen',
       () async => find.text('Where to?').evaluate().isNotEmpty,
     );
-    await tester.tap(find.byKey(const ValueKey('map-pin-Pokhara')));
+    await tap('DESTINATION');
+    await waitFor(
+      'place picker',
+      () async => find.byKey(const Key('place-search')).evaluate().isNotEmpty,
+    );
+    await tester.enterText(find.byKey(const Key('place-search')), 'Pokhara');
+    final suggestion = find.widgetWithText(ListTile, 'Pokhara');
+    await waitFor(
+      'place suggestion',
+      () async => suggestion.evaluate().isNotEmpty,
+    );
+    await tester.tap(suggestion);
     await tester.pump(const Duration(milliseconds: 300));
+    await tap('Confirm');
+    await waitFor(
+      'start screen after picking',
+      () async => find.byKey(const Key('place-search')).evaluate().isEmpty,
+    );
     await tap('Start travel');
     await waitFor(
       'live screen',

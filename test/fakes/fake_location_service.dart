@@ -22,6 +22,9 @@ class FakeLocationService implements LocationService {
   void emitFix(LocationFix value) => _fixes.add(value);
 
   @override
+  bool canOpenSettings = true;
+
+  @override
   Future<LocationAccessProblem?> checkAccess() async => problem;
 
   @override

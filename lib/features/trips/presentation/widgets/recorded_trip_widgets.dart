@@ -12,6 +12,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../domain/entities/recorded_trip.dart';
 import '../../domain/entities/track_point.dart';
+import '../../trips_di.dart';
 import '../controllers/trip_tracking_controllers.dart';
 
 /// OpenStreetMap with a recorded route: one line per recording segment (no
@@ -239,6 +240,11 @@ class NoticeBanner extends StatelessWidget {
   }
 }
 
+/// How to undo a location block in a browser.
+const browserLocationBlockedMessage =
+    'Location is blocked for this site. Click the icon next to the web '
+    'address, allow Location, then try again.';
+
 /// Explains a [LocationAccessProblem] and offers the one action that fixes it.
 class LocationProblemNotice extends ConsumerWidget {
   const LocationProblemNotice({super.key, required this.problem});
@@ -248,6 +254,16 @@ class LocationProblemNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final access = ref.read(locationAccessProvider.notifier);
+    // Browsers have no settings screen a page could open.
+    if (!ref.watch(locationServiceProvider).canOpenSettings &&
+        problem == LocationAccessProblem.deniedForever) {
+      return NoticeBanner(
+        message: browserLocationBlockedMessage,
+        icon: Icons.location_off_rounded,
+        actionLabel: 'Try again',
+        onAction: () => access.request(),
+      );
+    }
     final (label, action) = switch (problem) {
       LocationAccessProblem.denied ||
       LocationAccessProblem.approximateOnly => ('Allow', access.request),

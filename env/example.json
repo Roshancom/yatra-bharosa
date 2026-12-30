@@ -5,5 +5,7 @@
   "USE_DEMO_DATA": "true",
   "PHONE_AUTH_ENABLED": "false",
   "OSM_TILE_URL": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-  "OSM_USER_AGENT_PACKAGE": "com.yatrabharosa.yatra_bharosa"
+  "OSM_USER_AGENT_PACKAGE": "com.yatrabharosa.yatra_bharosa",
+  "PHOTON_URL": "https://photon.komoot.io",
+  "OSRM_URL": "https://router.project-osrm.org"
 }

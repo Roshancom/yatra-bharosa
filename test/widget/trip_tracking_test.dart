@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:yatra_bharosa/core/error/app_failure.dart';
-import 'package:yatra_bharosa/features/trips/domain/entities/location_fix.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/track_point.dart';
 import 'package:yatra_bharosa/features/trips/domain/services/tracking_service.dart';
@@ -58,35 +56,19 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _startToPokhara(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('map-pin-Pokhara')));
-  await tester.pumpAndSettle();
+  await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
   await _tapVisible(tester, find.text('Start travel'));
 }
 
 void main() {
   setUpAll(preloadTestFonts);
 
-  testWidgets('Start screen shows the real current GPS position', (
-    tester,
-  ) async {
-    final trips = TripFakes();
-    trips.location.fix = LocationFix(
-      latitude: 27.71234,
-      longitude: 85.31234,
-      accuracyM: 9.4,
-      recordedAt: testNow,
-    );
-    await _openSignedIn(tester, trips);
-    expect(find.text('YOUR LOCATION'), findsOneWidget);
-    expect(find.textContaining('27.71234, 85.31234 · ±9 m'), findsOneWidget);
-  });
-
   testWidgets('Denied location permission blocks the start and explains it', (
     tester,
   ) async {
     final trips = TripFakes(locationProblem: LocationAccessProblem.denied);
     await _openSignedIn(tester, trips);
-    // The location card already explains the problem without prompting.
+    // Opening the screen does not prompt for permission.
     expect(trips.location.requestCount, 0);
 
     await _startToPokhara(tester);

@@ -40,7 +40,7 @@ void main() {
     // destination is always chosen by the traveller.
     expect(find.text('Where to?'), findsOneWidget);
     expect(find.text('Kathmandu'), findsWidgets);
-    expect(find.text('Search destination city'), findsOneWidget);
+    expect(find.text('Choose destination'), findsOneWidget);
     // A new account has no family yet; sharing is optional.
     expect(find.textContaining('No family members yet'), findsOneWidget);
     expect(find.text('+ Invite a family member'), findsOneWidget);
@@ -50,8 +50,7 @@ void main() {
     );
     expect(startButton().onPressed, isNull, reason: 'no destination yet');
 
-    await tester.tap(find.byKey(const ValueKey('map-pin-Pokhara')));
-    await tester.pumpAndSettle();
+    await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     expect(startButton().onPressed, isNotNull);
 
     await tester.ensureVisible(find.text('Start travel'));
@@ -120,7 +119,7 @@ void main() {
     expect(find.text('Peace of Mind for\nEvery Journey'), findsOneWidget);
   });
 
-  testWidgets('Interactive Nepal mini map sets origin and destination', (
+  testWidgets('Origin and destination chosen in the picker start the trip', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -134,23 +133,14 @@ void main() {
       buildTestApp(auth: fakes.auth, profiles: fakes.profiles),
     );
 
-    // Switch map target to Set From and tap Chitwan pin on mini map
-    await tester.tap(find.text('Set From'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('map-pin-Chitwan')));
-    await tester.pumpAndSettle();
-    expect(find.text('Chitwan'), findsWidgets);
+    await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
+    await pickPlace(tester, field: 'DESTINATION', name: 'Butwal');
 
-    // Target auto-switches to Set Destination; tap Butwal pin on mini map
-    await tester.tap(find.byKey(const ValueKey('map-pin-Butwal')));
-    await tester.pumpAndSettle();
-    expect(find.text('Butwal'), findsWidgets);
-
-    // Start travel and verify dynamic route Chitwan to Butwal
+    // Start travel and verify the trip Kathmandu to Butwal
     await tester.ensureVisible(find.text('Start travel'));
     await tester.tap(find.text('Start travel'));
     await tester.pumpAndSettle();
     expect(find.text('To Butwal'), findsOneWidget);
-    expect(find.textContaining('From Chitwan'), findsOneWidget);
+    expect(find.textContaining('From Kathmandu'), findsOneWidget);
   });
 }

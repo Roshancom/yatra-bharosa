@@ -24,6 +24,16 @@ void main() {
     expect(env.osmTileUrlTemplate, AppEnv.defaultOsmTileUrl);
   });
 
+  test('place and route servers default to the public ones, https only', () {
+    final env = AppEnv.parse(const {'OSRM_URL': 'https://osrm.example.com/'});
+    expect(env.photonUrl, AppEnv.defaultPhotonUrl);
+    expect(env.osrmUrl, 'https://osrm.example.com');
+    expect(
+      () => AppEnv.parse(const {'PHOTON_URL': 'http://photon.example.com'}),
+      throwsA(isA<ConfigurationFailure>()),
+    );
+  });
+
   test('prod defaults demo data off and requires Supabase', () {
     expect(
       () => AppEnv.parse(const {'APP_ENV': 'prod'}),

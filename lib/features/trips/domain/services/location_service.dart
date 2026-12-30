@@ -10,6 +10,9 @@ abstract interface class LocationService {
   /// the remaining problem (null when granted).
   Future<LocationAccessProblem?> requestAccess();
 
+  /// Whether [openSettingsFor] can open a settings screen (not in browsers).
+  bool get canOpenSettings;
+
   /// Opens the system screen that fixes [problem].
   Future<void> openSettingsFor(LocationAccessProblem problem);
 

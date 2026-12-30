@@ -8,6 +8,9 @@ import 'package:yatra_bharosa/features/trips/domain/services/tracking_service.da
 class FakeTrackingService implements TrackingServiceController {
   bool running = false;
   bool failNextStart = false;
+
+  /// When set, start waits for it (to see the loading state).
+  Completer<void>? gate;
   bool unrestricted = true;
   final started = <RecordedTrip>[];
   int stopCount = 0;
@@ -16,10 +19,14 @@ class FakeTrackingService implements TrackingServiceController {
   void emit(TrackingSignal signal) => _signals.add(signal);
 
   @override
+  bool recordsInBackground = true;
+
+  @override
   Future<bool> isRunning() async => running;
 
   @override
   Future<void> start(RecordedTrip trip) async {
+    await gate?.future;
     if (failNextStart) {
       failNextStart = false;
       throw const UnexpectedFailure('Tracking service did not start');

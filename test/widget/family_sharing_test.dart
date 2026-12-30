@@ -180,8 +180,7 @@ void main() {
     // Nobody is chosen by default.
     expect(find.text('Share'), findsNWidgets(2));
     await _tapVisible(tester, find.text('Aama'));
-    await tester.tap(find.byKey(const ValueKey('map-pin-Pokhara')));
-    await tester.pumpAndSettle();
+    await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     await _tapVisible(tester, find.text('Start travel'));
 
     final trip = trips.repository.all.single;
@@ -200,8 +199,7 @@ void main() {
     trips.sharing.failWith = const NetworkFailure();
     await _openSignedIn(tester, trips);
     await _tapVisible(tester, find.text('Aama'));
-    await tester.tap(find.byKey(const ValueKey('map-pin-Pokhara')));
-    await tester.pumpAndSettle();
+    await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     await _tapVisible(tester, find.text('Start travel'));
 
     final trip = trips.repository.all.single;
@@ -217,8 +215,7 @@ void main() {
     final trips = TripFakes();
     trips.family.members_.add(FakeFamilyRepository.guardian('aama-id', 'Aama'));
     await _openSignedIn(tester, trips);
-    await tester.tap(find.byKey(const ValueKey('map-pin-Pokhara')));
-    await tester.pumpAndSettle();
+    await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     await _tapVisible(tester, find.text('Start travel'));
     final id = trips.repository.all.single.id;
 

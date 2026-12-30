@@ -30,7 +30,10 @@ mixin SubmitStateMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       return mounted;
     } catch (error, stackTrace) {
       final failure = ErrorMapper.map(error);
-      if (failure is UnexpectedFailure) {
+      if (failure is UnexpectedFailure ||
+          failure is TrackingFailure ||
+          failure is LocalStorageFailure ||
+          failure is ConfigurationFailure) {
         ref.read(errorReporterProvider).report(failure, stackTrace);
       }
       if (mounted) {

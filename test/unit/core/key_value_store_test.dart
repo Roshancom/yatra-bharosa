@@ -16,7 +16,7 @@ void main() {
   tearDown(() => db.close());
 
   test('opens the current schema and enforces foreign keys', () async {
-    expect(db.schemaVersion, 3);
+    expect(db.schemaVersion, 4);
     final fk = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fk.data.values.first, 1);
   });

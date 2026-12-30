@@ -9,6 +9,8 @@ An offline-first Android app for road travellers in Nepal: GPS trip tracking, lo
 - **P0/P1:** audit and foundation (clean architecture, Riverpod, Drift, env config, typed errors, OSM).
 - **P3 auth and profiles** (ADR-14 to ADR-17): email sign-up/verify/reset by code, sign-in/out, optional phone OTP, Keystore session, profiles with RLS.
 - **P5/P6 trip recording** (ADR-18 to ADR-20): start/pause/resume/end with real GPS in a foreground service; SQLite per account; OSM route; history; handles permission revoked, location off, app killed and phone restart.
+- **Trip planning on a real map** (ADR-24): place search, map pin or GPS for From and Destination; road route with distance and time.
+- **Start travel in the browser** (ADR-25): records in the open tab; the trip stores the planned route and chosen family.
 - **Family sharing, P4 and the P8 core** (ADR-21/22, DATABASE_DESIGN §8):
   - One-time invite codes (only hashed on the server), accept, and remove from either side.
   - Per-trip sharing with chosen family members, at Start or from Live trip, and stop sharing.

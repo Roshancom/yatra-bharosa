@@ -2,8 +2,10 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yatra_bharosa/core/database/app_database.dart';
+import 'package:yatra_bharosa/core/domain/geo_point.dart';
 import 'package:yatra_bharosa/core/error/app_failure.dart';
 import 'package:yatra_bharosa/features/trips/data/local/drift_recorded_trip_repository.dart';
+import 'package:yatra_bharosa/features/trips/domain/entities/planned_route.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/track_point.dart';
 
@@ -55,6 +57,34 @@ void main() {
     expect(trip.startedAt, _t0);
     expect(trip.segment, 0);
     expect(await sita.currentTrip(), isNotNull);
+  });
+
+  test('stores the plan and the chosen family; both are optional', () async {
+    const planned = PlannedRoute(
+      origin: GeoPoint(27.71, 85.32),
+      destination: GeoPoint(28.21, 83.99),
+      distanceMeters: 199400.5,
+      duration: Duration(hours: 4, minutes: 39),
+    );
+    final trip = await sita.startTrip(
+      originLabel: 'Kathmandu',
+      destinationLabel: 'Pokhara',
+      now: _t0,
+      planned: planned,
+      shareWith: {'aama-id', 'dai-id'},
+    );
+    expect(trip.planned, planned);
+    expect(trip.shareWith, {'aama-id', 'dai-id'});
+
+    await sita.setShareState(trip.id, ShareState.active, shareWith: {'dai-id'});
+    expect((await sita.trip(trip.id))!.shareWith, {'dai-id'});
+    await sita.setShareState(trip.id, ShareState.stopped);
+    expect((await sita.trip(trip.id))!.shareWith, {'dai-id'});
+
+    await sita.endTrip(trip.id, now: _at(5));
+    final byName = await start();
+    expect(byName.planned, const PlannedRoute());
+    expect(byName.shareWith, isEmpty);
   });
 
   test('allows only one active trip per phone', () async {

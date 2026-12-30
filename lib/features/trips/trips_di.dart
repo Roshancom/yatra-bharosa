@@ -1,12 +1,16 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/database_providers.dart';
 import '../../core/di/demo_binding.dart';
+import '../../core/error/error_reporter.dart';
 import '../auth/presentation/controllers/session_controller.dart';
 import '../places/places_di.dart';
 import 'data/demo/demo_trip_gateways.dart';
 import 'data/demo/demo_trip_repository.dart';
 import 'data/demo/in_memory_trip_storage.dart';
+import 'data/device/browser_location_service.dart';
+import 'data/device/browser_tracking_service.dart';
 import 'data/device/foreground_tracking_service.dart';
 import 'data/device/geolocator_location_service.dart';
 import 'data/local/drift_recorded_trip_repository.dart';
@@ -41,12 +45,26 @@ final deviceTripRepositoryProvider = Provider<RecordedTripRepository>(
 );
 
 final locationServiceProvider = Provider<LocationService>(
-  (ref) => const GeolocatorLocationService(),
+  (ref) => kIsWeb
+      ? const BrowserLocationService()
+      : const GeolocatorLocationService(),
 );
 
-final trackingServiceProvider = Provider<TrackingServiceController>(
-  (ref) => ForegroundTrackingService(),
-);
+/// Android records in a foreground service; a browser can only record in the
+/// open page.
+final trackingServiceProvider = Provider<TrackingServiceController>((ref) {
+  if (!kIsWeb) return ForegroundTrackingService();
+  final service = BrowserTrackingService(
+    repository: ref.watch(deviceTripRepositoryProvider),
+    location: ref.watch(locationServiceProvider),
+    newId: DriftRecordedTripRepository.newPointId,
+    onError: (error, stack) => ref
+        .read(errorReporterProvider)
+        .report(error, stack, context: 'record trip in browser'),
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 final tripTrackingCoordinatorProvider = Provider<TripTrackingCoordinator>(
   (ref) => TripTrackingCoordinator(

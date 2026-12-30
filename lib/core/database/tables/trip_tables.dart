@@ -45,6 +45,20 @@ class LocalTrips extends Table {
   /// When points were last confirmed by the server (UTC epoch ms).
   IntColumn get lastUploadedAtMs => integer().nullable()();
 
+  /// The plan made on Start travel (schema v4). Null when unknown, for
+  /// example a trip started offline from place names only.
+  RealColumn get originLat => real().nullable()();
+  RealColumn get originLng => real().nullable()();
+  RealColumn get destinationLat => real().nullable()();
+  RealColumn get destinationLng => real().nullable()();
+  RealColumn get plannedDistanceM => real().nullable()();
+  IntColumn get plannedDurationS => integer().nullable()();
+
+  /// User ids (JSON array) of the family members last chosen for this trip,
+  /// kept so a failed share can be repeated. Access itself is decided only by
+  /// the server.
+  TextColumn get shareWith => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

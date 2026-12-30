@@ -244,6 +244,26 @@ The providers have no demo fallback: without Supabase they fail with `Configurat
 - **Persistence and status:** everything unsent lives in SQLite (`sync_status`, `last_uploaded_at_ms`), so it survives restarts. `SyncStatus` (idle / syncing / offline / retrying, last success, next retry) drives the traveller's sharing card.
 - **Family side:** freshness is judged by `last_point_at` (when the phone _recorded_ the position), not `last_synced_at`. While a backlog arrives, the view shows "Catching up" and "Last known position from HH:MM", never "Live". The server keeps `last_*` at the newest `recorded_at`, so late points cannot move the marker backwards.
 
+### ADR-24 — Trip planning on a real map: Photon search, OSRM routes
+
+**Decision.**
+
+- From and Destination open a full-screen `PlacePickerScreen` (search, tap, drag under a centre pin, or GPS). `InteractiveNepalMap`, with its fixed city list, is gone.
+- `PlaceSearchRepository` (Photon) and `RouteRepository` (OSRM) live in `features/places` and are real in every flavour. `PHOTON_URL` and `OSRM_URL` select the servers.
+- `RoutePreview` appears only when both places have a position, and frames the whole route.
+- Places are held in memory until the trip starts; the trip then stores both names, both positions, and the planned distance and time (local schema v4).
+- Offline, a destination can be entered by name (no route), so a trip can always start.
+
+**Why.** `flutter_map` is Flutter's counterpart to Leaflet and was already the project's map. The default servers are public community services with no uptime guarantee, and they receive the searched text and chosen coordinates; use own or paid servers before a wide release.
+
+### ADR-25 — Trip recording in the browser
+
+**Decision.** `trips_di.dart` picks the GPS and recorder by platform. Android keeps `GeolocatorLocationService` and the foreground service. The web build uses `BrowserLocationService` and `BrowserTrackingService`, which records in the open page with the same `TripRecorder` rules.
+
+**Why.** `geolocator` and `flutter_foreground_task` throw on the web for the calls Android needs, so Start travel always failed in a browser. Browsers cannot record in the background: recording stops when the tab closes and continues in a new segment when it is opened again, and the live screen says so. Android remains the target.
+
+**Errors.** Platform errors while starting become `TrackingFailure`. Web debug builds also print errors to the browser console with server code and response text, without URLs or SQL parameters.
+
 ---
 
 ## 3. How to add a feature (pattern to follow)
@@ -282,6 +302,7 @@ The providers have no demo fallback: without Supabase they fail with `Configurat
 | Device           | `integration_test/secure_session_storage_test.dart`                                          | Keystore session storage on an Android device (`flutter test integration_test -d <device>`)                                                                                      |
 | Device GPS       | `integration_test/trip_tracking_device_test.dart` via `tool/run_trip_device_test.sh`         | Real geolocator + foreground service + SQLite file: recording, background, pause/resume/end (simulated GPS on the emulator)                                                      |
 | UI states        | `test/widget/core/state_views_test.dart`                                                     | Loading, error (safe message + retry), empty                                                                                                                                     |
+| Trip planning    | `test/widget/trip_planning_test.dart`, `test/unit/features/places/` | Place picker, route preview, offline and error cases; Photon / OSRM parsing |
 | Map              | `test/widget/core/osm_map_view_test.dart`                                                    | Tile config from env, map + attribution render                                                                                                                                   |
 
 `test/helpers/test_app.dart` builds the app exactly as `bootstrap()` does, with test doubles.

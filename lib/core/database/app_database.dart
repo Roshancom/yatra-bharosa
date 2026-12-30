@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -57,6 +57,19 @@ class AppDatabase extends _$AppDatabase {
           schema.localTrips,
           schema.localTrips.lastUploadedAtMs,
         );
+      },
+      from3To4: (m, schema) async {
+        for (final column in [
+          schema.localTrips.originLat,
+          schema.localTrips.originLng,
+          schema.localTrips.destinationLat,
+          schema.localTrips.destinationLng,
+          schema.localTrips.plannedDistanceM,
+          schema.localTrips.plannedDurationS,
+          schema.localTrips.shareWith,
+        ]) {
+          await m.addColumn(schema.localTrips, column);
+        }
       },
     ),
     onCreate: (m) async {

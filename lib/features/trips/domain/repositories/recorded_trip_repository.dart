@@ -1,3 +1,4 @@
+import '../entities/planned_route.dart';
 import '../entities/recorded_trip.dart';
 import '../entities/track_point.dart';
 
@@ -27,6 +28,8 @@ abstract interface class RecordedTripRepository {
     required String originLabel,
     required String destinationLabel,
     required DateTime now,
+    PlannedRoute planned = const PlannedRoute(),
+    Set<String> shareWith = const {},
   });
 
   Future<RecordedTrip> pauseTrip(

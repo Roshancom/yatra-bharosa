@@ -22,10 +22,17 @@ final class AppEnv {
     this.phoneAuthEnabled = false,
     required this.osmTileUrlTemplate,
     required this.osmUserAgentPackageName,
+    this.photonUrl = defaultPhotonUrl,
+    this.osrmUrl = defaultOsrmUrl,
   });
 
   static const defaultOsmTileUrl =
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  /// Public community servers: fine for development and light use, without
+  /// any uptime guarantee. Use own or paid servers before a wide release.
+  static const defaultPhotonUrl = 'https://photon.komoot.io';
+  static const defaultOsrmUrl = 'https://router.project-osrm.org';
   static const defaultUserAgentPackageName = 'com.yatrabharosa.yatra_bharosa';
 
   final AppEnvironment environment;
@@ -41,6 +48,12 @@ final class AppEnv {
   final bool phoneAuthEnabled;
   final String osmTileUrlTemplate;
   final String osmUserAgentPackageName;
+
+  /// Photon server for place search and address lookup.
+  final String photonUrl;
+
+  /// OSRM server for road routes.
+  final String osrmUrl;
 
   bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
@@ -59,6 +72,8 @@ final class AppEnv {
     'PHONE_AUTH_ENABLED': String.fromEnvironment('PHONE_AUTH_ENABLED'),
     'OSM_TILE_URL': String.fromEnvironment('OSM_TILE_URL'),
     'OSM_USER_AGENT_PACKAGE': String.fromEnvironment('OSM_USER_AGENT_PACKAGE'),
+    'PHOTON_URL': String.fromEnvironment('PHOTON_URL'),
+    'OSRM_URL': String.fromEnvironment('OSRM_URL'),
   });
 
   /// Parses and validates raw values. Throws [ConfigurationFailure] with a
@@ -133,7 +148,24 @@ final class AppEnv {
       phoneAuthEnabled: phoneAuthEnabled,
       osmTileUrlTemplate: tileUrl,
       osmUserAgentPackageName: userAgent,
+      photonUrl: _serviceUrl('PHOTON_URL', raw, defaultPhotonUrl),
+      osrmUrl: _serviceUrl('OSRM_URL', raw, defaultOsrmUrl),
     );
+  }
+
+  /// An https base URL without a trailing slash; [fallback] when not set.
+  static String _serviceUrl(
+    String key,
+    Map<String, String> raw,
+    String fallback,
+  ) {
+    final value = (raw[key] ?? '').trim();
+    if (value.isEmpty) return fallback;
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw ConfigurationFailure('$key must be an https URL');
+    }
+    return value.replaceFirst(RegExp(r'/+$'), '');
   }
 
   static AppEnvironment _parseEnvironment(String raw) {

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/error/app_failure.dart';
 import '../../../../core/error/error_mapper.dart';
 import '../../../trips/domain/entities/recorded_trip.dart';
 import '../../../trips/domain/entities/track_point.dart';
@@ -21,8 +22,14 @@ class SupabaseTripSharingRemote implements TripSharingRemote {
   final SupabaseClient _client;
   final Duration timeout;
 
-  Future<T> _call<T>(Future<T> Function() request) =>
-      ErrorMapper.guard(() => request().timeout(timeout));
+  Future<T> _call<T>(Future<T> Function() request) => ErrorMapper.guard(() {
+    // Without a session the server only answers "permission denied",
+    // which would hide the real reason.
+    if (_client.auth.currentSession == null) {
+      throw const SessionExpiredFailure('No session for sharing');
+    }
+    return request().timeout(timeout);
+  });
 
   @override
   Future<void> shareTrip(RecordedTrip trip, Set<String> guardianIds) => _call(

@@ -68,7 +68,10 @@ class _TripSharingCardState extends ConsumerState<TripSharingCard> {
     final chosen = await showGuardianPicker(
       context,
       guardians: guardians,
-      initial: current,
+      // After a failed share, the people chosen at the start are preselected.
+      initial: (current.isEmpty ? widget.trip.shareWith : current).intersection(
+        {for (final g in guardians) g.userId},
+      ),
     );
     if (chosen == null || chosen.isEmpty) return;
     await ref.read(tripShareSyncProvider).startSharing(widget.trip, chosen);

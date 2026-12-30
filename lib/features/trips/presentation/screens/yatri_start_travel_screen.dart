@@ -12,28 +12,29 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/error/error_mapper.dart';
+import '../../../../core/error/error_reporter.dart';
 import '../../../../core/presentation/submit_mixin.dart';
-import '../../domain/tracking/trip_format.dart';
 import '../../../../core/domain/app_mode.dart';
 import '../../../family/domain/entities/family_member.dart';
 import '../../../family/family_di.dart';
 import '../../../family/presentation/controllers/family_controllers.dart';
 import '../../../family/presentation/widgets/sharing_widgets.dart';
-import '../../../places/domain/entities/nepal_destination.dart';
-import '../../../places/places_di.dart';
+import '../../../places/domain/entities/place.dart';
+import '../../../places/domain/entities/road_route.dart';
 import '../../../settings/presentation/app_mode_controller.dart';
+import '../../domain/entities/planned_route.dart';
 import '../../domain/entities/recorded_trip.dart';
-import '../../domain/entities/route_checkpoint.dart';
+import '../../domain/planning/same_place.dart';
 import '../../trips_di.dart';
 import '../controllers/trip_tracking_controllers.dart';
 import '../widgets/recorded_trip_widgets.dart';
 import '../controllers/trip_planning_controllers.dart';
-import '../widgets/interactive_nepal_map.dart';
+import '../widgets/route_preview.dart';
+import 'place_picker_screen.dart';
 import '../../../../app/router/app_routes.dart';
 
-/// Screen 3: Yatri Start travel — origin/destination, the traveller's current
-/// GPS position, Abhibhavak selection, and Start (which asks for location
-/// permission and starts GPS recording).
+/// Screen 3: Yatri Start travel — origin/destination, Abhibhavak selection,
+/// and Start (which asks for location permission and starts GPS recording).
 class YatriStartTravelScreen extends ConsumerStatefulWidget {
   const YatriStartTravelScreen({super.key});
 
@@ -44,11 +45,34 @@ class YatriStartTravelScreen extends ConsumerStatefulWidget {
 
 class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
     with SubmitStateMixin {
-  MapSelectionTarget _mapTarget = MapSelectionTarget.destination;
+  /// How long Start waits for a route that is still loading. The trip can
+  /// start without it.
+  static const _routeWait = Duration(seconds: 5);
+
+  Future<PlannedRoute> _plan(Place origin, Place destination) async {
+    final from = origin.point;
+    final to = destination.point;
+    RoadRoute? route;
+    if (from != null && to != null) {
+      try {
+        route = await ref
+            .read(plannedRouteProvider((from: from, to: to)).future)
+            .timeout(_routeWait);
+      } catch (_) {
+        // The route preview already shows why there is no route.
+      }
+    }
+    return PlannedRoute(
+      origin: from,
+      destination: to,
+      distanceMeters: route?.distanceMeters,
+      duration: route?.duration,
+    );
+  }
 
   Future<void> _start({
-    required String origin,
-    required String destination,
+    required Place origin,
+    required Place destination,
   }) async {
     // Only people still in the family list (the server checks this too).
     final family = {
@@ -56,97 +80,122 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
         g.userId,
     };
     final shareWith = ref.read(selectedGuardiansProvider).intersection(family);
-    RecordedTrip? trip;
+    RecordedTrip? started;
     final ok = await submit(() async {
-      trip = await ref
+      final planned = await _plan(origin, destination);
+      if (!mounted) return;
+      started = await ref
           .read(tripTrackingCoordinatorProvider)
-          .start(originLabel: origin, destinationLabel: destination);
+          .start(
+            originLabel: origin.name,
+            destinationLabel: destination.name,
+            planned: planned,
+            shareWith: shareWith,
+          );
     });
+    if (!mounted) return;
     // A permission prompt may have changed what location access looks like.
     ref.invalidate(locationAccessProvider);
-    if (!ok || !mounted) return;
+    final trip = started;
+    if (!ok || trip == null) return;
+
+    // Sharing finishes after this screen is gone, so take what it needs now.
     final messenger = ScaffoldMessenger.of(context);
+    final sync = ref.read(tripShareSyncProvider);
+    final selection = ref.read(selectedGuardiansProvider.notifier);
+    final reporter = ref.read(errorReporterProvider);
     context.go(AppRoutes.yatriLive);
-    if (shareWith.isEmpty || trip == null) return;
+    if (shareWith.isEmpty) return;
     // Recording has started; sharing needs the server and is optional, so a
-    // failure here leaves the trip recording and is retried from Live trip.
+    // failure here leaves the trip recording and can be repeated from Live
+    // trip, where the same people are preselected.
     try {
-      await ref.read(tripShareSyncProvider).startSharing(trip!, shareWith);
-      ref.read(selectedGuardiansProvider.notifier).clear();
-      messenger.showSnackBar(
-        SnackBar(content: Text('Trip shared with ${shareWith.length}.')),
-      );
-    } catch (error) {
+      await sync.startSharing(trip, shareWith);
+    } catch (error, stack) {
+      reporter.report(error, stack, context: 'share trip at start');
+      final reason = switch (ErrorMapper.map(error)) {
+        NetworkFailure() => 'No internet connection.',
+        final failure => failure.userMessage,
+      };
       messenger.showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 8),
           content: Text(
-            'Trip is recording, but sharing failed: '
-            '${ErrorMapper.map(error).userMessage} You can share it from the '
-            'trip screen.',
+            'Trip is recording, but sharing failed: $reason You can share it '
+            'from the trip screen.',
           ),
         ),
       );
+      return;
     }
-  }
-
-  Future<void> _pickPlace({
-    required String title,
-    required String currentPlace,
-    required ValueChanged<String> onSelected,
-  }) async {
-    final places = ref.read(placeRepositoryProvider).getDestinations();
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => _PlaceSearchSheet(
-        title: title,
-        initialQuery: currentPlace,
-        places: places,
-      ),
+    selection.clear();
+    messenger.showSnackBar(
+      SnackBar(content: Text('Trip shared with ${shareWith.length}.')),
     );
-    if (chosen != null) {
-      onSelected(chosen);
+  }
+
+  Future<void> _pickOrigin() async {
+    final place = await PlacePickerScreen.open(
+      context,
+      title: 'Choose starting place',
+      initial: ref.read(selectedOriginProvider),
+      other: ref.read(selectedDestinationProvider),
+    );
+    if (place != null && mounted) {
+      ref.read(selectedOriginProvider.notifier).setOrigin(place);
     }
   }
 
-  void _onMapPlaceSelected(String city) {
-    if (_mapTarget == MapSelectionTarget.origin) {
-      ref.read(selectedOriginProvider.notifier).setOrigin(city);
-      setState(() => _mapTarget = MapSelectionTarget.destination);
-    } else {
-      ref.read(selectedDestinationProvider.notifier).setDestination(city);
+  Future<void> _pickDestination() async {
+    final place = await PlacePickerScreen.open(
+      context,
+      title: 'Choose destination',
+      initial: ref.read(selectedDestinationProvider),
+      other: ref.read(selectedOriginProvider),
+    );
+    if (place != null && mounted) {
+      ref.read(selectedDestinationProvider.notifier).setDestination(place);
     }
+  }
+
+  /// The route map once both places are chosen, or what is still missing.
+  Widget? _routeSection(Place? origin, Place? destination) {
+    if (origin == null || destination == null) return null;
+    if (isSamePlace(origin, destination)) {
+      return const NoticeBanner(
+        tone: NoticeTone.error,
+        message:
+            'From and Destination are the same place. Choose a different one.',
+      );
+    }
+    final from = origin.point;
+    final to = destination.point;
+    if (from != null && to != null) return RoutePreview(from: from, to: to);
+    final unplaced = from == null ? origin : destination;
+    return NoticeBanner(
+      tone: NoticeTone.info,
+      icon: Icons.map_outlined,
+      message: 'Choose "${unplaced.name}" on the map to see the route.',
+      actionLabel: 'Choose',
+      onAction: from == null ? _pickOrigin : _pickDestination,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final mode = ref.watch(appModeProvider);
-    final originCity = ref.watch(selectedOriginProvider);
+    final origin = ref.watch(selectedOriginProvider);
     final destination = ref.watch(selectedDestinationProvider);
     final guardians = ref.watch(myGuardiansProvider);
     final selectedIds = ref.watch(selectedGuardiansProvider);
-    final places = ref.read(placeRepositoryProvider).getDestinations();
 
     final currentTrip = ref.watch(currentTripProvider).value;
     // Sharing is optional: a trip records with or without family.
     final canStart =
         currentTrip == null &&
-        originCity.trim().isNotEmpty &&
-        destination.trim().isNotEmpty;
-    final previewCheckpoints = destination.trim().isEmpty
-        ? const <RouteCheckpoint>[]
-        : ref
-              .read(tripRepositoryProvider)
-              .buildCheckpoints(
-                origin: originCity,
-                destination: destination,
-                totalDistanceKm: 200,
-                travelledKm: 0,
-              );
+        origin != null &&
+        destination != null &&
+        !isSamePlace(origin, destination);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -182,46 +231,16 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
             ),
           ],
           const SizedBox(height: 12),
-          const _CurrentLocationCard(),
-          const SizedBox(height: AppTheme.blockGap),
           _RouteInputCard(
-            originLabel: originCity.isEmpty
-                ? 'Choose starting place'
-                : originCity,
-            destination: destination,
-            checkpointsSummary: previewCheckpoints.isEmpty
-                ? null
-                : previewCheckpoints.map((c) => c.name).join(' → '),
-            onOriginTap: () {
-              setState(() => _mapTarget = MapSelectionTarget.origin);
-              _pickPlace(
-                title: 'Select starting place',
-                currentPlace: originCity,
-                onSelected: (city) =>
-                    ref.read(selectedOriginProvider.notifier).setOrigin(city),
-              );
-            },
-            onDestinationTap: () {
-              setState(() => _mapTarget = MapSelectionTarget.destination);
-              _pickPlace(
-                title: 'Select destination',
-                currentPlace: destination,
-                onSelected: (city) => ref
-                    .read(selectedDestinationProvider.notifier)
-                    .setDestination(city),
-              );
-            },
+            originLabel: origin?.name ?? '',
+            destination: destination?.name ?? '',
+            onOriginTap: _pickOrigin,
+            onDestinationTap: _pickDestination,
           ),
-          const SizedBox(height: AppTheme.blockGap),
-          InteractiveNepalMap(
-            places: places,
-            origin: originCity,
-            destination: destination,
-            activeTarget: _mapTarget,
-            onTargetChanged: (nextTarget) =>
-                setState(() => _mapTarget = nextTarget),
-            onPlaceSelected: _onMapPlaceSelected,
-          ),
+          if (_routeSection(origin, destination) case final section?) ...[
+            const SizedBox(height: AppTheme.blockGap),
+            section,
+          ],
           const SizedBox(height: 16),
           Text(
             'Share this trip with (optional)'.toUpperCase(),
@@ -272,63 +291,8 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
             label: isSubmitting ? 'Starting…' : 'Start travel',
             variant: PrimaryButtonVariant.filledTeal,
             onPressed: canStart && !isSubmitting
-                ? () => _start(origin: originCity, destination: destination)
+                ? () => _start(origin: origin, destination: destination)
                 : null,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The traveller's real GPS position, or what stops the app from reading it.
-class _CurrentLocationCard extends ConsumerWidget {
-  const _CurrentLocationCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fix = ref.watch(currentFixProvider);
-    final Widget detail = switch (fix) {
-      AsyncData(:final value) => Text(
-        '${value.latitude.toStringAsFixed(5)}, '
-        '${value.longitude.toStringAsFixed(5)} · ±${value.accuracyM.round()} m '
-        '· ${TripFormat.formatClock(value.recordedAt)}',
-        style: AppTheme.bodyPrimary,
-      ),
-      AsyncError(error: LocationAccessFailure(:final problem)) =>
-        LocationProblemNotice(problem: problem),
-      AsyncError() => Text(
-        'No GPS fix yet. Move outdoors or near a window and refresh.',
-        style: AppTheme.body,
-      ),
-      _ => Text('Finding your location…', style: AppTheme.body),
-    };
-    return AppCard(
-      mode: AppMode.yatri,
-      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-      child: Row(
-        children: [
-          const Icon(Icons.my_location_rounded, color: AppColors.teal),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('YOUR LOCATION', style: AppTheme.labelUppercase),
-                const SizedBox(height: 4),
-                detail,
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Refresh location',
-            onPressed: fix.isLoading
-                ? null
-                : () {
-                    ref.invalidate(locationAccessProvider);
-                    ref.invalidate(currentFixProvider);
-                  },
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.navy),
           ),
         ],
       ),
@@ -342,14 +306,12 @@ class _RouteInputCard extends StatelessWidget {
     required this.destination,
     required this.onOriginTap,
     required this.onDestinationTap,
-    this.checkpointsSummary,
   });
 
   final String originLabel;
   final String destination;
   final VoidCallback onOriginTap;
   final VoidCallback onDestinationTap;
-  final String? checkpointsSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -424,11 +386,15 @@ class _RouteInputCard extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      originLabel,
+                                      originLabel.isEmpty
+                                          ? 'Choose starting place'
+                                          : originLabel,
                                       style: GoogleFonts.inter(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.text,
+                                        color: originLabel.isEmpty
+                                            ? AppColors.mutedText
+                                            : AppColors.text,
                                       ),
                                     ),
                                   ),
@@ -466,7 +432,7 @@ class _RouteInputCard extends StatelessWidget {
                                   Expanded(
                                     child: Text(
                                       destination.isEmpty
-                                          ? 'Search destination city'
+                                          ? 'Choose destination'
                                           : destination,
                                       style: GoogleFonts.inter(
                                         fontSize: 15,
@@ -494,19 +460,6 @@ class _RouteInputCard extends StatelessWidget {
               ],
             ),
           ),
-          if (checkpointsSummary != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Route: $checkpointsSummary',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: AppColors.mutedText,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -549,148 +502,6 @@ class _DashedAddButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _PlaceSearchSheet extends StatefulWidget {
-  const _PlaceSearchSheet({
-    required this.title,
-    required this.initialQuery,
-    required this.places,
-  });
-
-  final String title;
-  final String initialQuery;
-  final List<NepalDestination> places;
-
-  @override
-  State<_PlaceSearchSheet> createState() => _PlaceSearchSheetState();
-}
-
-class _PlaceSearchSheetState extends State<_PlaceSearchSheet> {
-  late final TextEditingController _searchController;
-  String _query = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final filtered = widget.places.where((d) {
-      if (_query.isEmpty) return true;
-      return d.city.toLowerCase().contains(_query.toLowerCase()) ||
-          d.checkpoints.any(
-            (cp) => cp.toLowerCase().contains(_query.toLowerCase()),
-          );
-    }).toList();
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppTheme.screenHorizontalPadding,
-        20,
-        AppTheme.screenHorizontalPadding,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.title, style: AppTheme.h1),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchController,
-            autofocus: true,
-            onChanged: (value) => setState(() => _query = value.trim()),
-            decoration: const InputDecoration(
-              hintText: 'Search main city or highway stop',
-              prefixIcon: Icon(Icons.search, color: AppColors.mutedText),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_query.isEmpty) ...[
-            Text('MAIN PLACES', style: AppTheme.labelUppercase),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final place in widget.places.take(6))
-                  ActionChip(
-                    label: Text(place.city),
-                    backgroundColor:
-                        place.city.toLowerCase() ==
-                            widget.initialQuery.toLowerCase()
-                        ? AppColors.tealLight
-                        : AppColors.cardTint,
-                    labelStyle: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.navy,
-                    ),
-                    side: BorderSide.none,
-                    onPressed: () => Navigator.of(context).pop(place.city),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 260),
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: filtered.length + (_query.isNotEmpty ? 1 : 0),
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                if (index < filtered.length) {
-                  final place = filtered[index];
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      place.city,
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    subtitle: Text(
-                      place.distanceFromKathmanduKm == 0
-                          ? 'Capital hub · ${place.checkpoints.join(' · ')}'
-                          : '${place.distanceFromKathmanduKm} km from Kathmandu · ${place.checkpoints.join(' → ')}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body,
-                    ),
-                    onTap: () => Navigator.of(context).pop(place.city),
-                  );
-                }
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    'Use "$_query"',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.tealDarkText,
-                    ),
-                  ),
-                  onTap: () => Navigator.of(context).pop(_query),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }

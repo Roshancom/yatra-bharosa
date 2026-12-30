@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:yatra_bharosa/core/error/app_failure.dart';
+import 'package:yatra_bharosa/features/trips/domain/entities/planned_route.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/track_point.dart';
 import 'package:yatra_bharosa/features/trips/domain/repositories/recorded_trip_repository.dart';
@@ -77,6 +78,8 @@ class FakeRecordedTripRepository
     required String originLabel,
     required String destinationLabel,
     required DateTime now,
+    PlannedRoute planned = const PlannedRoute(),
+    Set<String> shareWith = const {},
   }) async {
     if (_active() != null) {
       throw const ConflictFailure(
@@ -90,6 +93,8 @@ class FakeRecordedTripRepository
       destinationLabel: destinationLabel,
       phase: TripPhase.recording,
       startedAt: now,
+      planned: planned,
+      shareWith: shareWith,
     );
     return seed(trip);
   }
@@ -185,6 +190,8 @@ class FakeRecordedTripRepository
         lastPointAt: point.recordedAt,
         shareState: t.shareState,
         lastUploadedAt: t.lastUploadedAt,
+        planned: t.planned,
+        shareWith: t.shareWith,
       ),
     );
     return true;
@@ -201,9 +208,13 @@ class FakeRecordedTripRepository
   // --- TripShareStore ------------------------------------------------------
 
   @override
-  Future<void> setShareState(String tripId, ShareState state) async {
+  Future<void> setShareState(
+    String tripId,
+    ShareState state, {
+    Set<String>? shareWith,
+  }) async {
     final t = _require(tripId);
-    seed(_copy(t, phase: t.phase, shareState: state));
+    seed(_copy(t, phase: t.phase, shareState: state, shareWith: shareWith));
   }
 
   @override
@@ -257,6 +268,7 @@ class FakeRecordedTripRepository
     DateTime? endedAt,
     ShareState? shareState,
     DateTime? lastUploadedAt,
+    Set<String>? shareWith,
   }) => RecordedTrip(
     id: t.id,
     originLabel: t.originLabel,
@@ -273,5 +285,7 @@ class FakeRecordedTripRepository
     lastPointAt: t.lastPointAt,
     shareState: shareState ?? t.shareState,
     lastUploadedAt: lastUploadedAt ?? t.lastUploadedAt,
+    planned: t.planned,
+    shareWith: shareWith ?? t.shareWith,
   );
 }

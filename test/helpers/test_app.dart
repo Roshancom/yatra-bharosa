@@ -9,6 +9,7 @@ import 'package:yatra_bharosa/features/auth/auth_di.dart';
 import 'package:yatra_bharosa/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yatra_bharosa/features/auth/domain/repositories/profile_repository.dart';
 import 'package:yatra_bharosa/core/map/map_tile_config.dart';
+import 'package:yatra_bharosa/features/places/places_di.dart';
 import 'package:yatra_bharosa/features/settings/settings_di.dart';
 import 'package:yatra_bharosa/features/trips/presentation/controllers/trip_tracking_controllers.dart';
 import 'package:yatra_bharosa/features/trips/trips_di.dart';
@@ -18,6 +19,7 @@ import 'package:yatra_bharosa/features/family/family_di.dart';
 import '../fakes/fake_auth_repository.dart';
 import '../fakes/fake_family.dart';
 import '../fakes/fake_location_service.dart';
+import '../fakes/fake_places.dart';
 import '../fakes/fake_profile_repository.dart';
 import '../fakes/fake_recorded_trip_repository.dart';
 import '../fakes/fake_tracking_service.dart';
@@ -34,6 +36,10 @@ class TripFakes {
   final repository = FakeRecordedTripRepository();
   final FakeLocationService location;
   final tracker = FakeTrackingService();
+
+  // Place search and routing (network services faked).
+  final places = FakePlaceSearchRepository();
+  final routes = FakeRouteRepository();
 
   // Family sharing (server side faked).
   final family = FakeFamilyRepository();
@@ -78,6 +84,8 @@ Widget buildTestApp({
       sharedTripRepositoryProvider.overrideWithValue(t.shared),
       clockTickProvider.overrideWith((ref) => Stream.value(testNow)),
       mapTilesEnabledProvider.overrideWithValue(false),
+      placeSearchRepositoryProvider.overrideWithValue(t.places),
+      routeRepositoryProvider.overrideWithValue(t.routes),
       ...overrides.cast(),
     ],
     child: const YatraBharosaApp(),
@@ -120,6 +128,31 @@ Future<void> preloadTestFonts() async {
     GoogleFonts.inter(fontWeight: weight);
   }
   await GoogleFonts.pendingFonts();
+}
+
+/// On Start travel: opens the picker from [field] (FROM or DESTINATION),
+/// searches for [name], chooses it and confirms.
+Future<void> pickPlace(
+  WidgetTester tester, {
+  required String field,
+  required String name,
+  bool settle = true,
+}) async {
+  await tester.ensureVisible(find.text(field));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(field));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('place-search')), name);
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(ListTile, name));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Confirm'));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
 }
 
 Future<void> pumpApp(WidgetTester tester, Widget app) async {

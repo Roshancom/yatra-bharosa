@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show DriftWrappedException;
+// The web-safe library that exports it (drift/isolate.dart needs dart:isolate).
+// ignore: experimental_member_use
+import 'package:drift/remote.dart' show DriftRemoteException;
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:http/http.dart' show ClientException;
 // sqlite3/common.dart (not drift/native.dart) so the web build does not pull
@@ -20,6 +23,16 @@ abstract final class ErrorMapper {
   /// Prefix used by our Postgres RPCs for stable error codes, e.g.
   /// `YB_TRIP_NOT_FOUND: trip does not exist` (API_DESIGN.md §1).
   static const _rpcCodePrefix = 'YB_';
+
+  /// The saved session can no longer be refreshed; only signing in helps.
+  static const _endedSessionCodes = {
+    'refresh_token_not_found',
+    'refresh_token_already_used',
+    'session_not_found',
+    'session_expired',
+    'bad_jwt',
+    'no_authorization',
+  };
 
   static AppFailure map(Object error) {
     return switch (error) {
@@ -41,16 +54,18 @@ abstract final class ErrorMapper {
       ),
       AuthException(:final statusCode) when statusCode == '401' =>
         SessionExpiredFailure('Auth rejected the session', error),
+      AuthException(:final code) when _endedSessionCodes.contains(code) =>
+        SessionExpiredFailure('Auth session ended: $code', error),
       AuthException() => _mapAuth(error),
       PostgrestException() => _mapPostgrest(error),
       StorageException(:final statusCode) when statusCode == '403' =>
         PermissionDeniedFailure('Storage access denied', error),
       StorageException(:final statusCode) when statusCode == '404' =>
         NotFoundFailure('Storage object not found', error),
-      SqliteException() || DriftWrappedException() => LocalStorageFailure(
-        error.runtimeType.toString(),
-        error,
-      ),
+      // DriftRemoteException: the database runs in a background isolate, or
+      // in a worker on the web.
+      SqliteException() || DriftWrappedException() || DriftRemoteException() =>
+        LocalStorageFailure(error.runtimeType.toString(), error),
       _ => UnexpectedFailure(error.runtimeType.toString(), error),
     };
   }
@@ -75,6 +90,13 @@ abstract final class ErrorMapper {
       '42501' => PermissionDeniedFailure('RLS rejected the request', e),
       'PGRST116' => NotFoundFailure('No matching row', e),
       'PGRST301' || 'PGRST303' => SessionExpiredFailure('JWT rejected', e),
+      // Function, table or column missing: migrations not applied.
+      'PGRST202' ||
+      'PGRST204' ||
+      'PGRST205' ||
+      '42883' ||
+      '42P01' ||
+      '42703' => ConfigurationFailure('Server schema: $code', cause: e),
       '23505' => ConflictFailure(code, 'Duplicate key', cause: e),
       '23502' ||
       '23503' ||

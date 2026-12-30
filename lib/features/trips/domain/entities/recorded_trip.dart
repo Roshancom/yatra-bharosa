@@ -1,3 +1,5 @@
+import 'planned_route.dart';
+
 /// Lifecycle of a recorded trip.
 enum TripPhase { recording, paused, completed }
 
@@ -54,6 +56,8 @@ class RecordedTrip {
     this.lastPointAt,
     this.shareState = ShareState.none,
     this.lastUploadedAt,
+    this.planned = const PlannedRoute(),
+    this.shareWith = const {},
   });
 
   final String id;
@@ -77,6 +81,13 @@ class RecordedTrip {
 
   /// When the server last confirmed this trip's points (sharing).
   final DateTime? lastUploadedAt;
+
+  /// Positions, distance and time chosen before the start.
+  final PlannedRoute planned;
+
+  /// User ids of the family members last chosen for this trip. A wish, not
+  /// access: [shareState] says whether the server granted it.
+  final Set<String> shareWith;
 
   String get title => '$originLabel to $destinationLabel';
 

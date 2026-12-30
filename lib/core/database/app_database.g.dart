@@ -479,6 +479,83 @@ class $LocalTripsTable extends LocalTrips
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _originLatMeta = const VerificationMeta(
+    'originLat',
+  );
+  @override
+  late final GeneratedColumn<double> originLat = GeneratedColumn<double>(
+    'origin_lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originLngMeta = const VerificationMeta(
+    'originLng',
+  );
+  @override
+  late final GeneratedColumn<double> originLng = GeneratedColumn<double>(
+    'origin_lng',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _destinationLatMeta = const VerificationMeta(
+    'destinationLat',
+  );
+  @override
+  late final GeneratedColumn<double> destinationLat = GeneratedColumn<double>(
+    'destination_lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _destinationLngMeta = const VerificationMeta(
+    'destinationLng',
+  );
+  @override
+  late final GeneratedColumn<double> destinationLng = GeneratedColumn<double>(
+    'destination_lng',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _plannedDistanceMMeta = const VerificationMeta(
+    'plannedDistanceM',
+  );
+  @override
+  late final GeneratedColumn<double> plannedDistanceM = GeneratedColumn<double>(
+    'planned_distance_m',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _plannedDurationSMeta = const VerificationMeta(
+    'plannedDurationS',
+  );
+  @override
+  late final GeneratedColumn<int> plannedDurationS = GeneratedColumn<int>(
+    'planned_duration_s',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shareWithMeta = const VerificationMeta(
+    'shareWith',
+  );
+  @override
+  late final GeneratedColumn<String> shareWith = GeneratedColumn<String>(
+    'share_with',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -498,6 +575,13 @@ class $LocalTripsTable extends LocalTrips
     syncStatus,
     shareState,
     lastUploadedAtMs,
+    originLat,
+    originLng,
+    destinationLat,
+    destinationLng,
+    plannedDistanceM,
+    plannedDurationS,
+    shareWith,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -649,6 +733,60 @@ class $LocalTripsTable extends LocalTrips
         ),
       );
     }
+    if (data.containsKey('origin_lat')) {
+      context.handle(
+        _originLatMeta,
+        originLat.isAcceptableOrUnknown(data['origin_lat']!, _originLatMeta),
+      );
+    }
+    if (data.containsKey('origin_lng')) {
+      context.handle(
+        _originLngMeta,
+        originLng.isAcceptableOrUnknown(data['origin_lng']!, _originLngMeta),
+      );
+    }
+    if (data.containsKey('destination_lat')) {
+      context.handle(
+        _destinationLatMeta,
+        destinationLat.isAcceptableOrUnknown(
+          data['destination_lat']!,
+          _destinationLatMeta,
+        ),
+      );
+    }
+    if (data.containsKey('destination_lng')) {
+      context.handle(
+        _destinationLngMeta,
+        destinationLng.isAcceptableOrUnknown(
+          data['destination_lng']!,
+          _destinationLngMeta,
+        ),
+      );
+    }
+    if (data.containsKey('planned_distance_m')) {
+      context.handle(
+        _plannedDistanceMMeta,
+        plannedDistanceM.isAcceptableOrUnknown(
+          data['planned_distance_m']!,
+          _plannedDistanceMMeta,
+        ),
+      );
+    }
+    if (data.containsKey('planned_duration_s')) {
+      context.handle(
+        _plannedDurationSMeta,
+        plannedDurationS.isAcceptableOrUnknown(
+          data['planned_duration_s']!,
+          _plannedDurationSMeta,
+        ),
+      );
+    }
+    if (data.containsKey('share_with')) {
+      context.handle(
+        _shareWithMeta,
+        shareWith.isAcceptableOrUnknown(data['share_with']!, _shareWithMeta),
+      );
+    }
     return context;
   }
 
@@ -726,6 +864,34 @@ class $LocalTripsTable extends LocalTrips
         DriftSqlType.int,
         data['${effectivePrefix}last_uploaded_at_ms'],
       ),
+      originLat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}origin_lat'],
+      ),
+      originLng: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}origin_lng'],
+      ),
+      destinationLat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}destination_lat'],
+      ),
+      destinationLng: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}destination_lng'],
+      ),
+      plannedDistanceM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}planned_distance_m'],
+      ),
+      plannedDurationS: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}planned_duration_s'],
+      ),
+      shareWith: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}share_with'],
+      ),
     );
   }
 
@@ -771,6 +937,20 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
 
   /// When points were last confirmed by the server (UTC epoch ms).
   final int? lastUploadedAtMs;
+
+  /// The plan made on Start travel (schema v4). Null when unknown, for
+  /// example a trip started offline from place names only.
+  final double? originLat;
+  final double? originLng;
+  final double? destinationLat;
+  final double? destinationLng;
+  final double? plannedDistanceM;
+  final int? plannedDurationS;
+
+  /// User ids (JSON array) of the family members last chosen for this trip,
+  /// kept so a failed share can be repeated. Access itself is decided only by
+  /// the server.
+  final String? shareWith;
   const LocalTripRow({
     required this.id,
     required this.ownerId,
@@ -789,6 +969,13 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     required this.syncStatus,
     required this.shareState,
     this.lastUploadedAtMs,
+    this.originLat,
+    this.originLng,
+    this.destinationLat,
+    this.destinationLng,
+    this.plannedDistanceM,
+    this.plannedDurationS,
+    this.shareWith,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -819,6 +1006,27 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     map['share_state'] = Variable<String>(shareState);
     if (!nullToAbsent || lastUploadedAtMs != null) {
       map['last_uploaded_at_ms'] = Variable<int>(lastUploadedAtMs);
+    }
+    if (!nullToAbsent || originLat != null) {
+      map['origin_lat'] = Variable<double>(originLat);
+    }
+    if (!nullToAbsent || originLng != null) {
+      map['origin_lng'] = Variable<double>(originLng);
+    }
+    if (!nullToAbsent || destinationLat != null) {
+      map['destination_lat'] = Variable<double>(destinationLat);
+    }
+    if (!nullToAbsent || destinationLng != null) {
+      map['destination_lng'] = Variable<double>(destinationLng);
+    }
+    if (!nullToAbsent || plannedDistanceM != null) {
+      map['planned_distance_m'] = Variable<double>(plannedDistanceM);
+    }
+    if (!nullToAbsent || plannedDurationS != null) {
+      map['planned_duration_s'] = Variable<int>(plannedDurationS);
+    }
+    if (!nullToAbsent || shareWith != null) {
+      map['share_with'] = Variable<String>(shareWith);
     }
     return map;
   }
@@ -852,6 +1060,27 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       lastUploadedAtMs: lastUploadedAtMs == null && nullToAbsent
           ? const Value.absent()
           : Value(lastUploadedAtMs),
+      originLat: originLat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originLat),
+      originLng: originLng == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originLng),
+      destinationLat: destinationLat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(destinationLat),
+      destinationLng: destinationLng == null && nullToAbsent
+          ? const Value.absent()
+          : Value(destinationLng),
+      plannedDistanceM: plannedDistanceM == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedDistanceM),
+      plannedDurationS: plannedDurationS == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedDurationS),
+      shareWith: shareWith == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareWith),
     );
   }
 
@@ -878,6 +1107,13 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
       shareState: serializer.fromJson<String>(json['shareState']),
       lastUploadedAtMs: serializer.fromJson<int?>(json['lastUploadedAtMs']),
+      originLat: serializer.fromJson<double?>(json['originLat']),
+      originLng: serializer.fromJson<double?>(json['originLng']),
+      destinationLat: serializer.fromJson<double?>(json['destinationLat']),
+      destinationLng: serializer.fromJson<double?>(json['destinationLng']),
+      plannedDistanceM: serializer.fromJson<double?>(json['plannedDistanceM']),
+      plannedDurationS: serializer.fromJson<int?>(json['plannedDurationS']),
+      shareWith: serializer.fromJson<String?>(json['shareWith']),
     );
   }
   @override
@@ -901,6 +1137,13 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       'syncStatus': serializer.toJson<String>(syncStatus),
       'shareState': serializer.toJson<String>(shareState),
       'lastUploadedAtMs': serializer.toJson<int?>(lastUploadedAtMs),
+      'originLat': serializer.toJson<double?>(originLat),
+      'originLng': serializer.toJson<double?>(originLng),
+      'destinationLat': serializer.toJson<double?>(destinationLat),
+      'destinationLng': serializer.toJson<double?>(destinationLng),
+      'plannedDistanceM': serializer.toJson<double?>(plannedDistanceM),
+      'plannedDurationS': serializer.toJson<int?>(plannedDurationS),
+      'shareWith': serializer.toJson<String?>(shareWith),
     };
   }
 
@@ -922,6 +1165,13 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     String? syncStatus,
     String? shareState,
     Value<int?> lastUploadedAtMs = const Value.absent(),
+    Value<double?> originLat = const Value.absent(),
+    Value<double?> originLng = const Value.absent(),
+    Value<double?> destinationLat = const Value.absent(),
+    Value<double?> destinationLng = const Value.absent(),
+    Value<double?> plannedDistanceM = const Value.absent(),
+    Value<int?> plannedDurationS = const Value.absent(),
+    Value<String?> shareWith = const Value.absent(),
   }) => LocalTripRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -944,6 +1194,21 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     lastUploadedAtMs: lastUploadedAtMs.present
         ? lastUploadedAtMs.value
         : this.lastUploadedAtMs,
+    originLat: originLat.present ? originLat.value : this.originLat,
+    originLng: originLng.present ? originLng.value : this.originLng,
+    destinationLat: destinationLat.present
+        ? destinationLat.value
+        : this.destinationLat,
+    destinationLng: destinationLng.present
+        ? destinationLng.value
+        : this.destinationLng,
+    plannedDistanceM: plannedDistanceM.present
+        ? plannedDistanceM.value
+        : this.plannedDistanceM,
+    plannedDurationS: plannedDurationS.present
+        ? plannedDurationS.value
+        : this.plannedDurationS,
+    shareWith: shareWith.present ? shareWith.value : this.shareWith,
   );
   LocalTripRow copyWithCompanion(LocalTripsCompanion data) {
     return LocalTripRow(
@@ -988,6 +1253,21 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       lastUploadedAtMs: data.lastUploadedAtMs.present
           ? data.lastUploadedAtMs.value
           : this.lastUploadedAtMs,
+      originLat: data.originLat.present ? data.originLat.value : this.originLat,
+      originLng: data.originLng.present ? data.originLng.value : this.originLng,
+      destinationLat: data.destinationLat.present
+          ? data.destinationLat.value
+          : this.destinationLat,
+      destinationLng: data.destinationLng.present
+          ? data.destinationLng.value
+          : this.destinationLng,
+      plannedDistanceM: data.plannedDistanceM.present
+          ? data.plannedDistanceM.value
+          : this.plannedDistanceM,
+      plannedDurationS: data.plannedDurationS.present
+          ? data.plannedDurationS.value
+          : this.plannedDurationS,
+      shareWith: data.shareWith.present ? data.shareWith.value : this.shareWith,
     );
   }
 
@@ -1010,13 +1290,20 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
           ..write('lastPointAtMs: $lastPointAtMs, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('shareState: $shareState, ')
-          ..write('lastUploadedAtMs: $lastUploadedAtMs')
+          ..write('lastUploadedAtMs: $lastUploadedAtMs, ')
+          ..write('originLat: $originLat, ')
+          ..write('originLng: $originLng, ')
+          ..write('destinationLat: $destinationLat, ')
+          ..write('destinationLng: $destinationLng, ')
+          ..write('plannedDistanceM: $plannedDistanceM, ')
+          ..write('plannedDurationS: $plannedDurationS, ')
+          ..write('shareWith: $shareWith')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     ownerId,
     originLabel,
@@ -1034,7 +1321,14 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     syncStatus,
     shareState,
     lastUploadedAtMs,
-  );
+    originLat,
+    originLng,
+    destinationLat,
+    destinationLng,
+    plannedDistanceM,
+    plannedDurationS,
+    shareWith,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1055,7 +1349,14 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
           other.lastPointAtMs == this.lastPointAtMs &&
           other.syncStatus == this.syncStatus &&
           other.shareState == this.shareState &&
-          other.lastUploadedAtMs == this.lastUploadedAtMs);
+          other.lastUploadedAtMs == this.lastUploadedAtMs &&
+          other.originLat == this.originLat &&
+          other.originLng == this.originLng &&
+          other.destinationLat == this.destinationLat &&
+          other.destinationLng == this.destinationLng &&
+          other.plannedDistanceM == this.plannedDistanceM &&
+          other.plannedDurationS == this.plannedDurationS &&
+          other.shareWith == this.shareWith);
 }
 
 class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
@@ -1076,6 +1377,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
   final Value<String> syncStatus;
   final Value<String> shareState;
   final Value<int?> lastUploadedAtMs;
+  final Value<double?> originLat;
+  final Value<double?> originLng;
+  final Value<double?> destinationLat;
+  final Value<double?> destinationLng;
+  final Value<double?> plannedDistanceM;
+  final Value<int?> plannedDurationS;
+  final Value<String?> shareWith;
   final Value<int> rowid;
   const LocalTripsCompanion({
     this.id = const Value.absent(),
@@ -1095,6 +1403,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     this.syncStatus = const Value.absent(),
     this.shareState = const Value.absent(),
     this.lastUploadedAtMs = const Value.absent(),
+    this.originLat = const Value.absent(),
+    this.originLng = const Value.absent(),
+    this.destinationLat = const Value.absent(),
+    this.destinationLng = const Value.absent(),
+    this.plannedDistanceM = const Value.absent(),
+    this.plannedDurationS = const Value.absent(),
+    this.shareWith = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalTripsCompanion.insert({
@@ -1115,6 +1430,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     this.syncStatus = const Value.absent(),
     this.shareState = const Value.absent(),
     this.lastUploadedAtMs = const Value.absent(),
+    this.originLat = const Value.absent(),
+    this.originLng = const Value.absent(),
+    this.destinationLat = const Value.absent(),
+    this.destinationLng = const Value.absent(),
+    this.plannedDistanceM = const Value.absent(),
+    this.plannedDurationS = const Value.absent(),
+    this.shareWith = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        ownerId = Value(ownerId),
@@ -1140,6 +1462,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     Expression<String>? syncStatus,
     Expression<String>? shareState,
     Expression<int>? lastUploadedAtMs,
+    Expression<double>? originLat,
+    Expression<double>? originLng,
+    Expression<double>? destinationLat,
+    Expression<double>? destinationLng,
+    Expression<double>? plannedDistanceM,
+    Expression<int>? plannedDurationS,
+    Expression<String>? shareWith,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1160,6 +1489,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
       if (syncStatus != null) 'sync_status': syncStatus,
       if (shareState != null) 'share_state': shareState,
       if (lastUploadedAtMs != null) 'last_uploaded_at_ms': lastUploadedAtMs,
+      if (originLat != null) 'origin_lat': originLat,
+      if (originLng != null) 'origin_lng': originLng,
+      if (destinationLat != null) 'destination_lat': destinationLat,
+      if (destinationLng != null) 'destination_lng': destinationLng,
+      if (plannedDistanceM != null) 'planned_distance_m': plannedDistanceM,
+      if (plannedDurationS != null) 'planned_duration_s': plannedDurationS,
+      if (shareWith != null) 'share_with': shareWith,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1182,6 +1518,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     Value<String>? syncStatus,
     Value<String>? shareState,
     Value<int?>? lastUploadedAtMs,
+    Value<double?>? originLat,
+    Value<double?>? originLng,
+    Value<double?>? destinationLat,
+    Value<double?>? destinationLng,
+    Value<double?>? plannedDistanceM,
+    Value<int?>? plannedDurationS,
+    Value<String?>? shareWith,
     Value<int>? rowid,
   }) {
     return LocalTripsCompanion(
@@ -1202,6 +1545,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
       syncStatus: syncStatus ?? this.syncStatus,
       shareState: shareState ?? this.shareState,
       lastUploadedAtMs: lastUploadedAtMs ?? this.lastUploadedAtMs,
+      originLat: originLat ?? this.originLat,
+      originLng: originLng ?? this.originLng,
+      destinationLat: destinationLat ?? this.destinationLat,
+      destinationLng: destinationLng ?? this.destinationLng,
+      plannedDistanceM: plannedDistanceM ?? this.plannedDistanceM,
+      plannedDurationS: plannedDurationS ?? this.plannedDurationS,
+      shareWith: shareWith ?? this.shareWith,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1260,6 +1610,27 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     if (lastUploadedAtMs.present) {
       map['last_uploaded_at_ms'] = Variable<int>(lastUploadedAtMs.value);
     }
+    if (originLat.present) {
+      map['origin_lat'] = Variable<double>(originLat.value);
+    }
+    if (originLng.present) {
+      map['origin_lng'] = Variable<double>(originLng.value);
+    }
+    if (destinationLat.present) {
+      map['destination_lat'] = Variable<double>(destinationLat.value);
+    }
+    if (destinationLng.present) {
+      map['destination_lng'] = Variable<double>(destinationLng.value);
+    }
+    if (plannedDistanceM.present) {
+      map['planned_distance_m'] = Variable<double>(plannedDistanceM.value);
+    }
+    if (plannedDurationS.present) {
+      map['planned_duration_s'] = Variable<int>(plannedDurationS.value);
+    }
+    if (shareWith.present) {
+      map['share_with'] = Variable<String>(shareWith.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1286,6 +1657,13 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
           ..write('syncStatus: $syncStatus, ')
           ..write('shareState: $shareState, ')
           ..write('lastUploadedAtMs: $lastUploadedAtMs, ')
+          ..write('originLat: $originLat, ')
+          ..write('originLng: $originLng, ')
+          ..write('destinationLat: $destinationLat, ')
+          ..write('destinationLng: $destinationLng, ')
+          ..write('plannedDistanceM: $plannedDistanceM, ')
+          ..write('plannedDurationS: $plannedDurationS, ')
+          ..write('shareWith: $shareWith, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2234,6 +2612,13 @@ typedef $$LocalTripsTableCreateCompanionBuilder = LocalTripsCompanion Function({
   Value<String> syncStatus,
   Value<String> shareState,
   Value<int?> lastUploadedAtMs,
+  Value<double?> originLat,
+  Value<double?> originLng,
+  Value<double?> destinationLat,
+  Value<double?> destinationLng,
+  Value<double?> plannedDistanceM,
+  Value<int?> plannedDurationS,
+  Value<String?> shareWith,
   Value<int> rowid,
 });
 typedef $$LocalTripsTableUpdateCompanionBuilder = LocalTripsCompanion Function({
@@ -2254,6 +2639,13 @@ typedef $$LocalTripsTableUpdateCompanionBuilder = LocalTripsCompanion Function({
   Value<String> syncStatus,
   Value<String> shareState,
   Value<int?> lastUploadedAtMs,
+  Value<double?> originLat,
+  Value<double?> originLng,
+  Value<double?> destinationLat,
+  Value<double?> destinationLng,
+  Value<double?> plannedDistanceM,
+  Value<int?> plannedDurationS,
+  Value<String?> shareWith,
   Value<int> rowid,
 });
 
@@ -2380,6 +2772,41 @@ class $$LocalTripsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<double> get originLat => $composableBuilder(
+    column: $table.originLat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get originLng => $composableBuilder(
+    column: $table.originLng,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get destinationLat => $composableBuilder(
+    column: $table.destinationLat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get destinationLng => $composableBuilder(
+    column: $table.destinationLng,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get plannedDistanceM => $composableBuilder(
+    column: $table.plannedDistanceM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get plannedDurationS => $composableBuilder(
+    column: $table.plannedDurationS,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shareWith => $composableBuilder(
+    column: $table.shareWith,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> localLocationPointsRefs(
     Expression<bool> Function($$LocalLocationPointsTableFilterComposer f) f,
   ) {
@@ -2499,6 +2926,41 @@ class $$LocalTripsTableOrderingComposer
     column: $table.lastUploadedAtMs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get originLat => $composableBuilder(
+    column: $table.originLat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get originLng => $composableBuilder(
+    column: $table.originLng,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get destinationLat => $composableBuilder(
+    column: $table.destinationLat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get destinationLng => $composableBuilder(
+    column: $table.destinationLng,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get plannedDistanceM => $composableBuilder(
+    column: $table.plannedDistanceM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get plannedDurationS => $composableBuilder(
+    column: $table.plannedDurationS,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shareWith => $composableBuilder(
+    column: $table.shareWith,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalTripsTableAnnotationComposer
@@ -2585,6 +3047,35 @@ class $$LocalTripsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get originLat =>
+      $composableBuilder(column: $table.originLat, builder: (column) => column);
+
+  GeneratedColumn<double> get originLng =>
+      $composableBuilder(column: $table.originLng, builder: (column) => column);
+
+  GeneratedColumn<double> get destinationLat => $composableBuilder(
+    column: $table.destinationLat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get destinationLng => $composableBuilder(
+    column: $table.destinationLng,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get plannedDistanceM => $composableBuilder(
+    column: $table.plannedDistanceM,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get plannedDurationS => $composableBuilder(
+    column: $table.plannedDurationS,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get shareWith =>
+      $composableBuilder(column: $table.shareWith, builder: (column) => column);
+
   Expression<T> localLocationPointsRefs<T extends Object>(
     Expression<T> Function($$LocalLocationPointsTableAnnotationComposer a) f,
   ) {
@@ -2657,6 +3148,13 @@ class $$LocalTripsTableTableManager
                 Value<String> syncStatus = const Value.absent(),
                 Value<String> shareState = const Value.absent(),
                 Value<int?> lastUploadedAtMs = const Value.absent(),
+                Value<double?> originLat = const Value.absent(),
+                Value<double?> originLng = const Value.absent(),
+                Value<double?> destinationLat = const Value.absent(),
+                Value<double?> destinationLng = const Value.absent(),
+                Value<double?> plannedDistanceM = const Value.absent(),
+                Value<int?> plannedDurationS = const Value.absent(),
+                Value<String?> shareWith = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalTripsCompanion(
                 id: id,
@@ -2676,6 +3174,13 @@ class $$LocalTripsTableTableManager
                 syncStatus: syncStatus,
                 shareState: shareState,
                 lastUploadedAtMs: lastUploadedAtMs,
+                originLat: originLat,
+                originLng: originLng,
+                destinationLat: destinationLat,
+                destinationLng: destinationLng,
+                plannedDistanceM: plannedDistanceM,
+                plannedDurationS: plannedDurationS,
+                shareWith: shareWith,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2697,6 +3202,13 @@ class $$LocalTripsTableTableManager
                 Value<String> syncStatus = const Value.absent(),
                 Value<String> shareState = const Value.absent(),
                 Value<int?> lastUploadedAtMs = const Value.absent(),
+                Value<double?> originLat = const Value.absent(),
+                Value<double?> originLng = const Value.absent(),
+                Value<double?> destinationLat = const Value.absent(),
+                Value<double?> destinationLng = const Value.absent(),
+                Value<double?> plannedDistanceM = const Value.absent(),
+                Value<int?> plannedDurationS = const Value.absent(),
+                Value<String?> shareWith = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalTripsCompanion.insert(
                 id: id,
@@ -2716,6 +3228,13 @@ class $$LocalTripsTableTableManager
                 syncStatus: syncStatus,
                 shareState: shareState,
                 lastUploadedAtMs: lastUploadedAtMs,
+                originLat: originLat,
+                originLng: originLng,
+                destinationLat: destinationLat,
+                destinationLng: destinationLng,
+                plannedDistanceM: plannedDistanceM,
+                plannedDurationS: plannedDurationS,
+                shareWith: shareWith,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

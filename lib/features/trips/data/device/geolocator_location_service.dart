@@ -35,6 +35,9 @@ class GeolocatorLocationService implements LocationService {
   static const _lastKnownMaxAge = Duration(minutes: 2);
 
   @override
+  bool get canOpenSettings => true;
+
+  @override
   Future<LocationAccessProblem?> checkAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       return LocationAccessProblem.serviceDisabled;
@@ -99,7 +102,7 @@ class GeolocatorLocationService implements LocationService {
   Stream<LocationFix> fixes() =>
       Geolocator.getPositionStream(locationSettings: _trackingSettings)
           .map(_toFix)
-          .transform(_mapErrors());
+          .transform(mapErrors());
 
   @override
   Future<LocationFix> currentFix() async {
@@ -121,7 +124,7 @@ class GeolocatorLocationService implements LocationService {
       );
       return _toFix(position);
     } catch (error, stack) {
-      Error.throwWithStackTrace(_mapError(error), stack);
+      Error.throwWithStackTrace(mapError(error), stack);
     }
   }
 
@@ -136,13 +139,14 @@ class GeolocatorLocationService implements LocationService {
     isMock: p.isMocked,
   );
 
-  static StreamTransformer<LocationFix, LocationFix> _mapErrors() =>
+  /// Turns plugin errors into `AppFailure`s; shared with the web service.
+  static StreamTransformer<LocationFix, LocationFix> mapErrors() =>
       StreamTransformer.fromHandlers(
         handleError: (error, stack, sink) =>
-            sink.addError(_mapError(error), stack),
+            sink.addError(mapError(error), stack),
       );
 
-  static Object _mapError(Object error) => switch (error) {
+  static Object mapError(Object error) => switch (error) {
     LocationServiceDisabledException() => const LocationAccessFailure(
       LocationAccessProblem.serviceDisabled,
     ),

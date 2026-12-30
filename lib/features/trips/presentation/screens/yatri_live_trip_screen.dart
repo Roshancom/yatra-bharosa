@@ -258,6 +258,15 @@ class _LiveTripBody extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             child: Column(
               children: [
+                if (trip.planned.distanceMeters case final distance?)
+                  TripInfoRow(
+                    label: 'Planned route',
+                    value: [
+                      TripFormat.formatDistance(distance),
+                      if (trip.planned.duration case final time?)
+                        TripFormat.formatDuration(time),
+                    ].join(' · '),
+                  ),
                 TripInfoRow(
                   label: 'Last GPS fix',
                   value: last == null
@@ -307,8 +316,12 @@ class _LiveTripBody extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Recording continues with the screen off or the app closed. '
-            'Use the notification to pause.',
+            ref.watch(trackingServiceProvider).recordsInBackground
+                ? 'Recording continues with the screen off or the app closed. '
+                      'Use the notification to pause.'
+                : 'Keep this browser tab open: recording stops when it is '
+                      'closed or the device sleeps. The Android app records '
+                      'in the background.',
             style: GoogleFonts.inter(fontSize: 12, color: AppColors.mutedText),
           ),
         ],

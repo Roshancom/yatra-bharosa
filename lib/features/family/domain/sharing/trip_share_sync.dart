@@ -74,7 +74,11 @@ class TripShareSync {
       throw const ValidationFailure('YB_TRIP_ENDED', 'YB_TRIP_ENDED');
     }
     await _remote.shareTrip(trip, guardianIds);
-    await _store.setShareState(trip.id, ShareState.active);
+    await _store.setShareState(
+      trip.id,
+      ShareState.active,
+      shareWith: guardianIds,
+    );
     unawaited(syncNow());
   }
 

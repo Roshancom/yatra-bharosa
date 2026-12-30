@@ -1,6 +1,6 @@
 // dart format width=80
 // ignore_for_file: unused_local_variable, unused_import
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:yatra_bharosa/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +9,8 @@ import 'generated/schema.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -66,6 +68,30 @@ void main() {
           expectedNewKeyValueEntriesData,
           await newDb.select(newDb.keyValueEntries).get(),
         );
+      },
+    );
+  });
+
+  test('a trip recorded with v3 is kept by v4, without a plan', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) => batch.customStatement(
+        'INSERT INTO local_trips (id, owner_id, origin_label, '
+        'destination_label, phase, started_at_ms, share_state) '
+        "VALUES ('t1', 'u1', 'Kathmandu', 'Pokhara', 'paused', 1000, 'active')",
+      ),
+      validateItems: (newDb) async {
+        final row = await newDb
+            .customSelect('SELECT * FROM local_trips')
+            .getSingle();
+        expect(row.data['id'], 't1');
+        expect(row.data['share_state'], 'active');
+        expect(row.data['planned_distance_m'], isNull);
+        expect(row.data['share_with'], isNull);
       },
     );
   });

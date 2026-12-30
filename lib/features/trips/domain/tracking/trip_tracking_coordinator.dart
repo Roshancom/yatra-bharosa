@@ -1,4 +1,5 @@
 import '../../../../core/error/app_failure.dart';
+import '../entities/planned_route.dart';
 import '../entities/recorded_trip.dart';
 import '../repositories/recorded_trip_repository.dart';
 import '../services/location_service.dart';
@@ -21,23 +22,42 @@ class TripTrackingCoordinator {
   final DateTime Function() _clock;
 
   Future<void> _ensureLocation() async {
-    final problem = await _location.requestAccess();
+    final problem = await _guarded(_location.requestAccess);
     if (problem != null) throw LocationAccessFailure(problem);
+  }
+
+  /// Platform errors of the GPS or tracker become a [TrackingFailure] that
+  /// keeps the original error for the log.
+  static Future<T> _guarded<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on AppFailure {
+      rethrow;
+    } catch (error, stack) {
+      Error.throwWithStackTrace(
+        TrackingFailure('Recording failed: ${error.runtimeType}', error),
+        stack,
+      );
+    }
   }
 
   /// Starts recording a new trip. Asks for location permission first.
   Future<RecordedTrip> start({
     required String originLabel,
     required String destinationLabel,
+    PlannedRoute planned = const PlannedRoute(),
+    Set<String> shareWith = const {},
   }) async {
     await _ensureLocation();
     final trip = await _repository.startTrip(
       originLabel: originLabel,
       destinationLabel: destinationLabel,
       now: _clock(),
+      planned: planned,
+      shareWith: shareWith,
     );
     try {
-      await _tracker.start(trip);
+      await _guarded(() => _tracker.start(trip));
     } catch (_) {
       // Nothing was recorded; do not leave a trip that can never move.
       await _repository.discardTrip(trip.id);
@@ -59,7 +79,7 @@ class TripTrackingCoordinator {
     await _ensureLocation();
     final trip = await _repository.resumeTrip(tripId, now: _clock());
     try {
-      await _tracker.start(trip);
+      await _guarded(() => _tracker.start(trip));
     } catch (_) {
       await _repository.pauseTrip(
         tripId,
