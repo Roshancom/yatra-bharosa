@@ -51,6 +51,12 @@ void main() {
     expect(startButton().onPressed, isNull, reason: 'no destination yet');
 
     await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
+    expect(startButton().onPressed, isNull, reason: 'From is only a name');
+    expect(
+      find.text('Choose "Kathmandu" on the map before you start.'),
+      findsOneWidget,
+    );
+    await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
     expect(startButton().onPressed, isNotNull);
 
     await tester.ensureVisible(find.text('Start travel'));

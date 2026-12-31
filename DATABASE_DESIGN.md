@@ -390,7 +390,7 @@ Deviations from §3.3–3.7, and why:
 - **`trip_shares`** (trip, guardian, link, `shared_at`, `revoked_at`, `revoke_reason` = stopped | ended | unlinked). The guardian can still read their own revoked row, which holds no location, so the app can say *why* access ended.
 - **`location_points`**: `id` = the phone's point id, so re-sending is a no-op.
 
-**Access rule** (`can_view_trip`, used by the RLS on `trips` and `location_points`): the owner, or a guardian with an active share **and** an active link of the same traveller, and only while the trip is `active`. Stopping sharing, removing the link or ending the trip each remove access at once, including over Realtime.
+**Access rule** (`can_view_trip`, used by the RLS on `trips` and `location_points`): the owner, or a guardian with an active share **and** an active link of the same traveller. Stopping sharing or removing the link removes access at once, including over Realtime. Ending the trip does not: since migration `20261230000000_guardian_past_trips.sql` it stays readable as a past trip (`status` `ended`; `cancelled` is allowed but not set by any app version yet). That migration also adds `origin_lat/lng` and `destination_lat/lng`, and restores shares that were revoked only because the trip ended.
 
 **Writes** go only through `security definer` RPCs (`search_path=''`, each checks `auth.uid()`). No table has insert, update or delete grants. RLS is forced on all six tables; `anon` has no access; the `code_hash` column is not readable. 56 SQL checks in `supabase/tests/family_sharing_rls_test.sql` (including late and out-of-order backlog uploads and resends) cover traveller A, family member B and stranger C.
 

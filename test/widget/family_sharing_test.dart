@@ -39,7 +39,7 @@ SharedTrip _sharedTrip({DateTime? syncedAt}) => SharedTrip(
   travellerId: 'sita-id',
   originLabel: 'Kathmandu',
   destinationLabel: 'Pokhara',
-  isActive: true,
+  status: SharedTripStatus.active,
   startedAt: testNow.subtract(const Duration(hours: 1)),
   // Test coordinates only.
   lastLat: 27.70001,
@@ -180,6 +180,7 @@ void main() {
     // Nobody is chosen by default.
     expect(find.text('Share'), findsNWidgets(2));
     await _tapVisible(tester, find.text('Aama'));
+    await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
     await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     await _tapVisible(tester, find.text('Start travel'));
 
@@ -199,6 +200,7 @@ void main() {
     trips.sharing.failWith = const NetworkFailure();
     await _openSignedIn(tester, trips);
     await _tapVisible(tester, find.text('Aama'));
+    await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
     await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     await _tapVisible(tester, find.text('Start travel'));
 
@@ -215,6 +217,7 @@ void main() {
     final trips = TripFakes();
     trips.family.members_.add(FakeFamilyRepository.guardian('aama-id', 'Aama'));
     await _openSignedIn(tester, trips);
+    await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
     await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
     await _tapVisible(tester, find.text('Start travel'));
     final id = trips.repository.all.single.id;
@@ -263,7 +266,8 @@ void main() {
 
     expect(find.text('Shared with you'), findsOneWidget);
     expect(find.text('Sita'), findsOneWidget);
-    expect(find.text('Kathmandu → Pokhara'), findsOneWidget);
+    expect(find.text('Kathmandu'), findsOneWidget);
+    expect(find.text('Pokhara'), findsOneWidget);
     await tester.tap(find.text('Sita'));
     await tester.pumpAndSettle();
 
@@ -389,7 +393,7 @@ void main() {
         travellerId: 'sita-id',
         originLabel: 'Kathmandu',
         destinationLabel: 'Pokhara',
-        isActive: true,
+        status: SharedTripStatus.active,
         startedAt: testNow.subtract(const Duration(hours: 1)),
         lastLat: 27.75,
         lastLng: 85.31,

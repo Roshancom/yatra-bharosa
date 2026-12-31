@@ -286,9 +286,9 @@ All calls are authenticated. Errors are `YB_*` codes (§9).
 | `accept_family_invite(p_code)` → `(status, link_id, traveller_name)`        | family member | `status` is ok, invalid, own, exists or rate_limited. Returns a status instead of raising, so failed attempts are recorded                            |
 | `list_family()`                                                             | both          | Active links in both directions, with display names. Profiles stay private                                                                            |
 | `remove_family_link(p_link)`                                                | either side   | Also revokes every share made through that link                                                                                                       |
-| `share_trip(p_trip, p_origin, p_destination, p_started_at, p_guardian_ids)` | owner         | Creates the server trip on first use. Every guardian must have an active link (`YB_NOT_FAMILY`). The list becomes the exact set of people with access |
+| `share_trip(p_trip, p_origin, p_destination, p_started_at, p_guardian_ids, p_origin_lat?, p_origin_lng?, p_destination_lat?, p_destination_lng?)` | owner         | Creates the server trip on first use. Every guardian must have an active link (`YB_NOT_FAMILY`). The list becomes the exact set of people with access |
 | `stop_trip_sharing(p_trip)`                                                 | owner         | Revokes all access; recording continues on the phone                                                                                                  |
-| `end_shared_trip(p_trip, p_ended_at)`                                       | owner         | Trip ended; all access revoked                                                                                                                        |
+| `end_shared_trip(p_trip, p_ended_at)`                                       | owner         | Trip ended; guardians keep read access                                                                                                                |
 | `ingest_location_points(p_trip, p_points jsonb ≤ 500)` → `uuid[]`           | owner         | Stores valid points (skips invalid ones), ignores known ids, and returns the ids stored. Updates `last_*`, `last_synced_at` and `point_count`         |
 
 **Guardian reads** (RLS): `trip_shares` (own rows) with embedded `trips`; `trips?id=eq.`; `location_points?trip_id=eq.&order=recorded_at`.
@@ -298,6 +298,8 @@ All calls are authenticated. Errors are `YB_*` codes (§9).
 - `trips` UPDATE, filtered `id=eq.<id>`
 - `location_points` INSERT, filtered `trip_id=eq.<id>`
 - `trip_shares` changes, filtered `trip_id=eq.<id>`
+
+The "Shared with you" list has its own channel, `shared-with-me:<n>`: `trip_shares` changes filtered `guardian_id=eq.<me>`, and `trips` UPDATE filtered to the active trips. Each event reloads the list; it also reloads every 30 s.
 
 Realtime applies the same RLS. The app also reloads every 60 s, on app resume and after reconnecting.
 

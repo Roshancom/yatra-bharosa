@@ -55,7 +55,7 @@ void main() {
     // From is still only the profile's city name, without a position.
     expect(_map, findsNothing);
     expect(
-      find.text('Choose "Kathmandu" on the map to see the route.'),
+      find.text('Choose "Kathmandu" on the map before you start.'),
       findsOneWidget,
     );
 
@@ -240,28 +240,44 @@ void main() {
     expect(find.textContaining('No places found for "Zzz"'), findsOneWidget);
   });
 
-  testWidgets('offline: search says so, and a trip can start from a name', (
-    tester,
-  ) async {
-    final trips = TripFakes();
-    trips.places.failWith = const NetworkFailure();
-    await _open(tester, trips: trips);
-    await _tap(tester, find.text('DESTINATION'));
+  testWidgets(
+    'offline: search says so; From needs the map, the destination may '
+    'be a name',
+    (tester) async {
+      final trips = TripFakes();
+      trips.places.failWith = const NetworkFailure();
+      await _open(tester, trips: trips);
+      await _tap(tester, find.text('DESTINATION'));
 
-    // The map still gives a position without an address.
-    await _tapMap(tester, const Offset(0, 50));
-    expect(find.textContaining('Pinned location ('), findsOneWidget);
-    expect(find.textContaining('address could not be'), findsOneWidget);
+      // The map still gives a position without an address.
+      await _tapMap(tester, const Offset(0, 50));
+      expect(find.textContaining('Pinned location ('), findsOneWidget);
+      expect(find.textContaining('address could not be'), findsOneWidget);
 
-    await tester.enterText(_search, 'Pokhara');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Search is not available'), findsOneWidget);
-    await tester.tap(find.text('Use "Pokhara"'));
-    await tester.pumpAndSettle();
-    expect(_map, findsNothing);
-    await _tap(tester, find.text('Start travel'));
-    expect(find.text('To Pokhara'), findsOneWidget);
-  });
+      await tester.enterText(_search, 'Pokhara');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Search is not available'), findsOneWidget);
+      await tester.tap(find.text('Use "Pokhara"'));
+      await tester.pumpAndSettle();
+      expect(_map, findsNothing);
+      expect(_button(tester, 'Start travel').onPressed, isNull);
+
+      // From: no "use the name" shortcut, but the map works offline.
+      await _tap(tester, find.text('Choose'));
+      await tester.enterText(_search, 'Kathmandu');
+      await tester.pumpAndSettle();
+      expect(find.text('Use "Kathmandu"'), findsNothing);
+      expect(find.textContaining('tap your starting place'), findsOneWidget);
+      await tester.enterText(_search, '');
+      await tester.pumpAndSettle();
+      await _tapMap(tester, const Offset(0, 50));
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Start travel'));
+      expect(find.text('To Pokhara'), findsOneWidget);
+      expect(trips.repository.all.single.planned.origin, isNotNull);
+    },
+  );
 
   testWidgets('the same place cannot be both ends', (tester) async {
     await _open(tester);

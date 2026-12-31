@@ -15,7 +15,7 @@ An offline-first Android app for road travellers in Nepal: GPS trip tracking, lo
   - One-time invite codes (only hashed on the server), accept, and remove from either side.
   - Per-trip sharing with chosen family members, at Start or from Live trip, and stop sharing.
   - Points upload offline-first, deduplicated. Guardians see "Shared with you" and a live OSM view over Realtime, with last location, last synced time and connection status.
-  - Access ends at once when sharing stops, the link is removed or the trip ends.
+  - Access ends at once when sharing stops or the link is removed. Past trips stay in "Shared with you" (ADR-26; needs migration `20261230000000` on the server).
   - Enforced by forced RLS and validated RPCs. Family links alone grant nothing.
 - **Offline-first sync** (ADR-23): points saved offline are sent oldest first, once each, when the network returns. Retries use backoff with timeouts, survive restarts, and show their status to the traveller. Family see "Catching up" with the position's time, never a stale position as live.
 - **Checks:** `flutter analyze` is clean; 226 tests and 75 SQL checks pass; the debug APK builds; on the emulator, the GPS recorder and the airplane-mode offline → online sync test both pass.

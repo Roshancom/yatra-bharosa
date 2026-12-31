@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/person_tile.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../domain/entities/family_member.dart';
+import '../../domain/entities/shared_trip.dart';
 import '../../domain/repositories/shared_trip_repository.dart';
 import '../controllers/shared_trip_controllers.dart';
 
@@ -60,6 +61,29 @@ class LiveStatusChip extends StatelessWidget {
     };
     return StatusChip(label: label, tone: tone, icon: icon);
   }
+}
+
+/// Active / Completed / Cancelled.
+class SharedTripStatusChip extends StatelessWidget {
+  const SharedTripStatusChip({super.key, required this.status});
+
+  final SharedTripStatus status;
+
+  @override
+  Widget build(BuildContext context) => switch (status) {
+    SharedTripStatus.active => const StatusChip(
+      label: 'Active',
+      tone: StatusChipTone.live,
+    ),
+    SharedTripStatus.completed => const StatusChip(
+      label: 'Completed',
+      tone: StatusChipTone.scheduled,
+    ),
+    SharedTripStatus.cancelled => const StatusChip(
+      label: 'Cancelled',
+      tone: StatusChipTone.warning,
+    ),
+  };
 }
 
 /// Multi-select list of the traveller's family (guardians), for sharing.

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/error/error_mapper.dart';
+import '../../../../core/error/error_reporter.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/family_member.dart';
 import '../../domain/entities/shared_trip.dart';
@@ -15,40 +17,156 @@ import 'family_controllers.dart';
 /// A trip shared with me, with the traveller's display name.
 typedef SharedTripItem = ({SharedTrip trip, TripShareGrant grant, String name});
 
-/// Trips currently shared with the signed-in guardian.
-final sharedWithMeProvider = FutureProvider.autoDispose<List<SharedTripItem>>((
-  ref,
-) async {
-  ref.watch(authUserProvider.select((user) => user?.id));
-  final shares = await ref.watch(sharedTripRepositoryProvider).sharedWithMe();
-  final names = await _travellerNames(ref);
-  return [
-    for (final s in shares)
-      (
-        trip: s.trip,
-        grant: s.grant,
-        name: names[s.trip.travellerId] ?? 'Family member',
-      ),
-  ];
-});
+/// The "Shared with you" list. A failed refresh keeps the earlier [items].
+class SharedWithMe {
+  const SharedWithMe({this.items, this.failure});
 
-Future<Map<String, String>> _travellerNames(Ref ref) async {
-  try {
-    final members = await ref.watch(familyMembersProvider.future);
-    return {
-      for (final m in members)
+  /// Null until the first load succeeded.
+  final List<SharedTripItem>? items;
+
+  /// Why the last load failed; null when it succeeded.
+  final AppFailure? failure;
+
+  Iterable<SharedTripItem> get active =>
+      (items ?? const []).where((i) => i.trip.isActive);
+  Iterable<SharedTripItem> get past =>
+      (items ?? const []).where((i) => !i.trip.isActive);
+}
+
+/// Every trip shared with the signed-in guardian: active first, then past,
+/// newest first. Stays up to date by itself: Realtime changes, a reload every
+/// [refetchEvery] in case Realtime missed one, and on app resume.
+class SharedWithMeNotifier extends Notifier<SharedWithMe> {
+  static const refetchEvery = Duration(seconds: 30);
+
+  StreamSubscription<void>? _changes;
+  Set<String>? _watchedTrips;
+  Future<void>? _running;
+  bool _again = false;
+
+  /// Changes with every build (e.g. another account signed in), so a load
+  /// started before cannot fill in its result afterwards.
+  Object _session = Object();
+
+  @override
+  SharedWithMe build() {
+    ref.watch(authUserProvider.select((user) => user?.id));
+    _session = Object();
+    _running = null;
+    _again = false;
+    // Keeps the names loaded while the list is on screen.
+    ref.listen(familyMembersProvider, (_, _) {});
+    final lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(refresh()),
+    );
+    final timer = Timer.periodic(refetchEvery, (_) => refresh());
+    ref.onDispose(() {
+      lifecycle.dispose();
+      timer.cancel();
+      unawaited(_changes?.cancel());
+      _changes = null;
+      _watchedTrips = null;
+    });
+    Future.microtask(refresh);
+    return const SharedWithMe();
+  }
+
+  /// Reloads the list. A call during a load runs one more load after it, so
+  /// a change that arrives meanwhile is never missed.
+  Future<void> refresh() {
+    if (!ref.mounted) return Future.value();
+    if (_running case final running?) {
+      _again = true;
+      return running;
+    }
+    final session = _session;
+    return _running = _loop(session).whenComplete(() {
+      if (identical(session, _session)) _running = null;
+    });
+  }
+
+  Future<void> _loop(Object session) async {
+    bool current() => ref.mounted && identical(session, _session);
+    do {
+      _again = false;
+      try {
+        final shares = await ref
+            .read(sharedTripRepositoryProvider)
+            .sharedWithMe();
+        if (!current()) return;
+        final names = await _names({
+          for (final s in shares) s.trip.travellerId,
+        });
+        if (!current()) return;
+        final items = [
+          for (final s in shares)
+            (
+              trip: s.trip,
+              grant: s.grant,
+              name: names[s.trip.travellerId] ?? 'Family member',
+            ),
+        ]..sort(_activeThenNewest);
+        state = SharedWithMe(items: items);
+        _watch({for (final i in state.active) i.trip.id});
+      } catch (error, stack) {
+        if (!current()) return;
+        ref
+            .read(errorReporterProvider)
+            .report(error, stack, context: 'load trips shared with me');
+        state = SharedWithMe(
+          items: state.items,
+          failure: ErrorMapper.map(error),
+        );
+      }
+    } while (_again);
+  }
+
+  static int _activeThenNewest(SharedTripItem a, SharedTripItem b) {
+    if (a.trip.isActive != b.trip.isActive) return a.trip.isActive ? -1 : 1;
+    return b.trip.startedAt.compareTo(a.trip.startedAt);
+  }
+
+  /// Display names of [travellerIds]. A family member added since the names
+  /// were loaded makes them load again. The trips never wait long for names.
+  Future<Map<String, String>> _names(Set<String> travellerIds) async {
+    Future<Map<String, String>> load() async => {
+      for (final m
+          in await ref
+              .read(familyMembersProvider.future)
+              .timeout(const Duration(seconds: 3)))
         if (m.role == FamilyRole.traveller) m.userId: m.name,
     };
-  } on Object {
-    return const {};
+    try {
+      final names = await load();
+      if (!ref.mounted || travellerIds.every(names.containsKey)) return names;
+      ref.invalidate(familyMembersProvider);
+      return await load();
+    } on Object {
+      return const {};
+    }
+  }
+
+  void _watch(Set<String> activeTrips) {
+    if (_watchedTrips != null && setEquals(_watchedTrips, activeTrips)) return;
+    _watchedTrips = activeTrips;
+    unawaited(_changes?.cancel());
+    _changes = ref
+        .read(sharedTripRepositoryProvider)
+        .watchSharedWithMe(activeTrips)
+        .listen((_) => unawaited(refresh()));
   }
 }
+
+final sharedWithMeProvider =
+    NotifierProvider.autoDispose<SharedWithMeNotifier, SharedWithMe>(
+      SharedWithMeNotifier.new,
+    );
 
 /// Whether the guardian may still see the trip.
 enum TripAccess {
   loading,
 
-  /// Shared with me and the trip is running.
+  /// Shared with me: running, or over (its route stays readable).
   granted,
 
   /// The traveller stopped sharing.
@@ -57,7 +175,8 @@ enum TripAccess {
   /// The family link was removed.
   unlinked,
 
-  /// The trip has ended; sharing ended with it.
+  /// The trip ended and its server hides ended trips (servers before
+  /// migration 20261230000000).
   ended,
 
   /// Not shared with me (or never existed).
@@ -138,9 +257,10 @@ class SharedTripView {
   );
 }
 
-/// Live view of one shared trip for a guardian: a full load, then Realtime
-/// changes, plus a full reload every [refetchEvery] and on app resume in case
-/// Realtime missed something. Stops listening as soon as access ends.
+/// View of one shared trip for a guardian. While it is active: a full load,
+/// then Realtime changes, plus a full reload every [refetchEvery] and on app resume in case
+/// Realtime missed something. A past trip is only reloaded (points sent
+/// late, or access taken away). Everything stops as soon as access ends.
 class SharedTripViewNotifier extends Notifier<SharedTripView> {
   SharedTripViewNotifier(this.tripId);
 
@@ -148,13 +268,20 @@ class SharedTripViewNotifier extends Notifier<SharedTripView> {
 
   static const refetchEvery = Duration(seconds: 60);
 
+  /// Most points shown of a past trip, whose whole route is loaded once.
+  static const pastRoutePoints = 10000;
+
   StreamSubscription<SharedTripEvent>? _events;
   Timer? _refetch;
   bool _loading = false;
 
+  /// The past trip's point count when its route was last loaded.
+  int? _pastPointCount;
+
   @override
   SharedTripView build() {
     ref.watch(authUserProvider.select((user) => user?.id));
+    _pastPointCount = null;
     final lifecycle = AppLifecycleListener(
       onResume: () => unawaited(refresh()),
     );
@@ -175,12 +302,21 @@ class SharedTripViewNotifier extends Notifier<SharedTripView> {
     try {
       final trip = await _repo.fetchTrip(tripId);
       if (!ref.mounted) return;
-      if (trip == null || !trip.isActive) {
+      if (trip == null) {
         await _accessEnded();
         return;
       }
-      final points = await _repo.fetchPoints(tripId);
+      final List<SharedPoint> points;
+      if (trip.isActive) {
+        points = await _repo.fetchPoints(tripId);
+      } else {
+        _stopLive();
+        points = _pastPointCount == trip.pointCount
+            ? const []
+            : await _repo.fetchPoints(tripId, limit: pastRoutePoints);
+      }
       if (!ref.mounted) return;
+      _pastPointCount = trip.isActive ? null : trip.pointCount;
       state = state.copyWith(
         access: TripAccess.granted,
         trip: trip,
@@ -188,7 +324,8 @@ class SharedTripViewNotifier extends Notifier<SharedTripView> {
         refreshedAt: DateTime.now(),
         clearFailure: true,
       );
-      _startLive();
+      _refetch ??= Timer.periodic(refetchEvery, (_) => refresh());
+      if (trip.isActive) _events ??= _repo.watch(tripId).listen(_onEvent);
     } catch (error) {
       if (ref.mounted) state = state.copyWith(failure: ErrorMapper.map(error));
       _refetch ??= Timer.periodic(refetchEvery, (_) => refresh());
@@ -231,11 +368,6 @@ class SharedTripViewNotifier extends Notifier<SharedTripView> {
     );
   }
 
-  void _startLive() {
-    _refetch ??= Timer.periodic(refetchEvery, (_) => refresh());
-    _events ??= _repo.watch(tripId).listen(_onEvent);
-  }
-
   void _stopLive() {
     _refetch?.cancel();
     _refetch = null;
@@ -254,11 +386,9 @@ class SharedTripViewNotifier extends Notifier<SharedTripView> {
           unawaited(refresh());
         }
       case TripChanged(:final trip):
-        if (!trip.isActive) {
-          unawaited(_accessEnded());
-        } else {
-          state = state.copyWith(trip: trip);
-        }
+        state = state.copyWith(trip: trip);
+        // Just ended: stop following and load the complete route.
+        if (!trip.isActive) unawaited(refresh());
       case PointAdded(:final point):
         state = state.copyWith(points: _merge([point], state.points));
       case ShareChanged(:final grant):

@@ -18,7 +18,8 @@ SharedTrip _trip({bool active = true, DateTime? syncedAt, double lat = 27.7}) =>
       travellerId: 'sita',
       originLabel: 'Kathmandu',
       destinationLabel: 'Pokhara',
-      isActive: active,
+      status: active ? SharedTripStatus.active : SharedTripStatus.completed,
+      pointCount: 2,
       startedAt: _t0,
       lastLat: lat,
       lastLng: 85.3,
@@ -106,7 +107,42 @@ void main() {
     },
   );
 
-  test('a trip that ended shows as ended', () async {
+  test('a trip that ends while watched keeps its route, but live updates '
+      'stop', () async {
+    await load();
+    server.points[_tripId]!.add(_point('last', 6));
+    server.trips[_tripId] = _trip(active: false);
+    server.push(_tripId, TripChanged(server.trips[_tripId]!));
+    await pumpEventQueue();
+    expect(view().access, TripAccess.granted);
+    expect(view().trip!.isActive, isFalse);
+    expect([for (final p in view().points) p.id], ['a', 'b', 'last']);
+    expect(server.isWatching(_tripId), isFalse);
+  });
+
+  test('a past trip opens with its route and without live updates', () async {
+    server.trips[_tripId] = _trip(active: false);
+    final v = await load();
+    expect(v.access, TripAccess.granted);
+    expect(v.points, hasLength(2));
+    expect(server.isWatching(_tripId), isFalse);
+
+    // Reloading keeps the route; taking access away clears it.
+    final notifier = container.read(sharedTripViewProvider(_tripId).notifier);
+    await notifier.refresh();
+    expect(view().points, hasLength(2));
+    server.grants[_tripId] = TripShareGrant(
+      tripId: _tripId,
+      sharedAt: _t0,
+      revokedAt: _t0,
+      endReason: ShareEndReason.unlinked,
+    );
+    await notifier.refresh();
+    expect(view().access, TripAccess.unlinked);
+    expect(view().points, isEmpty);
+  });
+
+  test('a server that hides ended trips: the trip shows as ended', () async {
     server.trips[_tripId] = _trip(active: false);
     server.grants[_tripId] = TripShareGrant(
       tripId: _tripId,

@@ -31,11 +31,7 @@ class WelcomeScreen extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Image.asset(
-                        'assets/logo.png',
-                        width: 240,
-                        fit: BoxFit.contain,
-                      ),
+                      const _Logo(),
                       const SizedBox(height: 18),
                       Text(
                         'Peace of Mind for\nEvery Journey',
@@ -72,4 +68,29 @@ class WelcomeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The logo in a 240 x 140 box. The artwork fills its file to the edges, so
+/// the padding gives it its place and size in the box.
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  static const _width = 160.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 240,
+    height: 140,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(40, 34, 40, 20),
+      child: Image.asset(
+        'assets/yatra-bharosa-logo.png',
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        // Exactly the pixels this screen shows: shrinking the full image while
+        // drawing makes its edges jagged.
+        cacheWidth: (_width * MediaQuery.devicePixelRatioOf(context)).ceil(),
+      ),
+    ),
+  );
 }

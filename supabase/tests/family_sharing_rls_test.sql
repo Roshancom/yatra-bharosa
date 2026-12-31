@@ -259,10 +259,8 @@ select tt.val('select public.share_trip(' || quote_literal(:T)
   || ', ''Kathmandu'', ''Pokhara'', now() - interval ''10 minutes'', array[' || quote_literal(:B) || ']::uuid[])::text', :A);
 select tt.check(tt.val('select count(*) from public.trips', :B) = '1', 'shared through the new link');
 select tt.val('select public.end_shared_trip(' || quote_literal(:T) || ', now())::text', :A);
-select tt.check(tt.val('select count(*) from public.trips', :B) = '0', 'ending the trip ends access');
-select tt.check(tt.val('select count(*) from public.location_points', :B) = '0', 'ending the trip hides points');
-select tt.check(tt.val('select revoke_reason from public.trip_shares', :B) = 'ended',
-  'B sees that the trip ended');
+select tt.check(tt.val('select status from public.trips', :B) = 'ended',
+  'B still reads the trip after it ended');
 select tt.check(tt.err('select public.share_trip(' || quote_literal(:T)
   || ', ''Kathmandu'', ''Pokhara'', now() - interval ''10 minutes'', array[' || quote_literal(:B) || ']::uuid[])', :A)
   like 'YB_TRIP_ENDED%', 'an ended trip cannot be shared again');

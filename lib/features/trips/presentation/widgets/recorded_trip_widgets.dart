@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/domain/geo_point.dart';
 import '../../../../core/error/app_failure.dart';
+import '../../../../core/map/map_pin.dart';
 import '../../../../core/map/osm_map_view.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -22,6 +23,9 @@ import '../controllers/trip_tracking_controllers.dart';
 /// otherwise it frames the whole route (trip detail). Before the first GPS
 /// point there is nothing to centre on, so a placeholder is shown instead of
 /// a map at an invented location.
+///
+/// [plannedFrom], [plannedTo] and [plannedRoad] add the planned route under
+/// the recorded one; the map then starts by showing all of it.
 class TripRouteMap extends StatefulWidget {
   const TripRouteMap({
     super.key,
@@ -29,12 +33,20 @@ class TripRouteMap extends StatefulWidget {
     this.follow = false,
     this.height = 260,
     this.emptyMessage = 'Waiting for the first GPS fix…',
+    this.plannedFrom,
+    this.plannedTo,
+    this.plannedRoad = const [],
   });
 
   final List<TrackPoint> points;
   final bool follow;
   final double height;
   final String emptyMessage;
+  final GeoPoint? plannedFrom;
+  final GeoPoint? plannedTo;
+  final List<GeoPoint> plannedRoad;
+
+  List<GeoPoint> get _planned => [?plannedFrom, ?plannedTo, ...plannedRoad];
 
   @override
   State<TripRouteMap> createState() => _TripRouteMapState();
@@ -49,7 +61,12 @@ class _TripRouteMapState extends State<TripRouteMap> {
     super.didUpdateWidget(oldWidget);
     final last = widget.points.isEmpty ? null : widget.points.last;
     final previous = oldWidget.points.isEmpty ? null : oldWidget.points.last;
-    if (widget.follow && _ready && last != null && last.id != previous?.id) {
+    if (!_ready) return;
+    if (widget.plannedRoad.length != oldWidget.plannedRoad.length) {
+      // The road arrives after the map; it can leave the box framed so far.
+      final all = _all;
+      if (all.toSet().length > 1) _controller.fitCamera(OsmMapView.fitTo(all));
+    } else if (widget.follow && last != null && last.id != previous?.id) {
       _controller.move(_toLatLng(last), _controller.camera.zoom);
     }
   }
@@ -60,6 +77,11 @@ class _TripRouteMapState extends State<TripRouteMap> {
     super.dispose();
   }
 
+  List<GeoPoint> get _all => [
+    ...widget._planned,
+    for (final p in widget.points) _geo(p),
+  ];
+
   static GeoPoint _geo(TrackPoint p) => GeoPoint(p.latitude, p.longitude);
   static LatLng _toLatLng(TrackPoint p) => OsmMapView.toLatLng(_geo(p));
 
@@ -67,7 +89,7 @@ class _TripRouteMapState extends State<TripRouteMap> {
   Widget build(BuildContext context) {
     final points = widget.points;
     final radius = BorderRadius.circular(AppTheme.cardRadius);
-    if (points.isEmpty) {
+    if (points.isEmpty && widget._planned.isEmpty) {
       return Container(
         height: widget.height,
         width: double.infinity,
@@ -101,7 +123,9 @@ class _TripRouteMapState extends State<TripRouteMap> {
     for (final p in points) {
       (segments[p.segment] ??= []).add(p);
     }
-    final last = points.last;
+    final last = points.lastOrNull;
+    final from = widget.plannedFrom;
+    final to = widget.plannedTo;
 
     return ClipRRect(
       borderRadius: radius,
@@ -109,13 +133,22 @@ class _TripRouteMapState extends State<TripRouteMap> {
         height: widget.height,
         child: OsmMapView(
           controller: _controller,
-          initialCenter: _geo(last),
+          initialCenter: last == null ? widget._planned.first : _geo(last),
           initialZoom: 16,
-          fitPoints: widget.follow ? null : [for (final p in points) _geo(p)],
+          fitPoints: widget.follow && widget._planned.isEmpty ? null : _all,
           onMapReady: () => _ready = true,
           layers: [
             PolylineLayer(
               polylines: [
+                if (widget.plannedRoad.length > 1)
+                  Polyline(
+                    points: [
+                      for (final p in widget.plannedRoad)
+                        OsmMapView.toLatLng(p),
+                    ],
+                    strokeWidth: 4,
+                    color: AppColors.avatarMuted,
+                  ),
                 for (final segment in segments.values)
                   if (segment.length > 1)
                     Polyline(
@@ -129,21 +162,46 @@ class _TripRouteMapState extends State<TripRouteMap> {
             ),
             MarkerLayer(
               markers: [
-                Marker(
-                  point: _toLatLng(points.first),
-                  width: 16,
-                  height: 16,
-                  child: const _Dot(color: AppColors.navy, size: 12),
-                ),
-                Marker(
-                  point: _toLatLng(last),
-                  width: 28,
-                  height: 28,
-                  child: Semantics(
-                    label: 'Latest position',
-                    child: const _Dot(color: AppColors.teal, size: 20),
+                if (from != null)
+                  Marker(
+                    point: OsmMapView.toLatLng(from),
+                    width: 22,
+                    height: 22,
+                    child: Semantics(
+                      label: 'From',
+                      child: const _Dot(color: AppColors.navy, size: 18),
+                    ),
                   ),
-                ),
+                if (to != null)
+                  Marker(
+                    point: OsmMapView.toLatLng(to),
+                    width: 40,
+                    height: MapPin.heightFor(40),
+                    alignment: Alignment.topCenter,
+                    child: Semantics(
+                      label: 'Destination',
+                      child: const MapPin(size: 40),
+                    ),
+                  ),
+                if (last != null) ...[
+                  Marker(
+                    point: _toLatLng(points.first),
+                    width: 16,
+                    height: 16,
+                    child: const _Dot(color: AppColors.navy, size: 12),
+                  ),
+                  Marker(
+                    point: _toLatLng(last),
+                    width: 28,
+                    height: 28,
+                    child: Semantics(
+                      label: widget.follow
+                          ? 'Latest position'
+                          : 'End of the recorded route',
+                      child: const _Dot(color: AppColors.teal, size: 20),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],
