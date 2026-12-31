@@ -140,6 +140,7 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
       title: 'Choose starting place',
       initial: ref.read(selectedOriginProvider),
       other: ref.read(selectedDestinationProvider),
+      allowNameOnly: false,
     );
     if (place != null && mounted) {
       ref.read(selectedOriginProvider.notifier).setOrigin(place);
@@ -160,7 +161,18 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
 
   /// The route map once both places are chosen, or what is still missing.
   Widget? _routeSection(Place? origin, Place? destination) {
-    if (origin == null || destination == null) return null;
+    if (origin == null) return null;
+    if (origin.point == null) {
+      // Only a name (such as the profile's city): family would not see where
+      // the trip starts.
+      return NoticeBanner(
+        icon: Icons.map_outlined,
+        message: 'Choose "${origin.name}" on the map before you start.',
+        actionLabel: 'Choose',
+        onAction: _pickOrigin,
+      );
+    }
+    if (destination == null) return null;
     if (isSamePlace(origin, destination)) {
       return const NoticeBanner(
         tone: NoticeTone.error,
@@ -171,13 +183,12 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
     final from = origin.point;
     final to = destination.point;
     if (from != null && to != null) return RoutePreview(from: from, to: to);
-    final unplaced = from == null ? origin : destination;
     return NoticeBanner(
       tone: NoticeTone.info,
       icon: Icons.map_outlined,
-      message: 'Choose "${unplaced.name}" on the map to see the route.',
+      message: 'Choose "${destination.name}" on the map to see the route.',
       actionLabel: 'Choose',
-      onAction: from == null ? _pickOrigin : _pickDestination,
+      onAction: _pickDestination,
     );
   }
 
@@ -194,6 +205,7 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
     final canStart =
         currentTrip == null &&
         origin != null &&
+        origin.point != null &&
         destination != null &&
         !isSamePlace(origin, destination);
 

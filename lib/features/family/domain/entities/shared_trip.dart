@@ -1,14 +1,21 @@
+import '../../../../core/domain/geo_point.dart';
+
+enum SharedTripStatus { active, completed, cancelled }
+
 /// A trip as a guardian sees it (from the server; read access enforced by
-/// RLS: only while the traveller shares it with this guardian).
+/// RLS: only guardians the traveller shared it with, until sharing is stopped
+/// or the family link is removed).
 class SharedTrip {
   const SharedTrip({
     required this.id,
     required this.travellerId,
     required this.originLabel,
     required this.destinationLabel,
-    required this.isActive,
+    required this.status,
     required this.startedAt,
     this.endedAt,
+    this.origin,
+    this.destination,
     this.lastLat,
     this.lastLng,
     this.lastAccuracyM,
@@ -22,9 +29,13 @@ class SharedTrip {
   final String travellerId;
   final String originLabel;
   final String destinationLabel;
-  final bool isActive;
+  final SharedTripStatus status;
   final DateTime startedAt;
   final DateTime? endedAt;
+
+  /// Where the trip starts and goes, when chosen on the map.
+  final GeoPoint? origin;
+  final GeoPoint? destination;
   final double? lastLat;
   final double? lastLng;
   final double? lastAccuracyM;
@@ -37,6 +48,9 @@ class SharedTrip {
   final DateTime? lastSyncedAt;
   final int pointCount;
 
+  /// Only an active trip has a live location.
+  bool get isActive => status == SharedTripStatus.active;
+
   bool get hasLocation => lastLat != null && lastLng != null;
 
   String get title => '$originLabel → $destinationLabel';
@@ -46,9 +60,15 @@ class SharedTrip {
     travellerId: row['owner_id'] as String,
     originLabel: row['origin_label'] as String,
     destinationLabel: row['destination_label'] as String,
-    isActive: row['status'] == 'active',
+    status: switch (row['status']) {
+      'active' => SharedTripStatus.active,
+      'cancelled' => SharedTripStatus.cancelled,
+      _ => SharedTripStatus.completed,
+    },
     startedAt: _time(row['started_at'])!,
     endedAt: _time(row['ended_at']),
+    origin: _point(row['origin_lat'], row['origin_lng']),
+    destination: _point(row['destination_lat'], row['destination_lng']),
     lastLat: _num(row['last_lat']),
     lastLng: _num(row['last_lng']),
     lastAccuracyM: _num(row['last_accuracy_m']),
@@ -92,7 +112,7 @@ enum ShareEndReason {
   /// The traveller stopped sharing with this guardian.
   stopped,
 
-  /// The trip ended.
+  /// The trip ended (servers before migration 20261230000000 only).
   ended,
 
   /// The family link was removed (by either side).
@@ -130,5 +150,8 @@ class TripShareGrant {
 
 DateTime? _time(Object? value) =>
     value == null ? null : DateTime.parse(value as String).toUtc();
+
+GeoPoint? _point(Object? lat, Object? lng) =>
+    lat is num && lng is num ? GeoPoint(lat.toDouble(), lng.toDouble()) : null;
 
 double? _num(Object? value) => (value as num?)?.toDouble();

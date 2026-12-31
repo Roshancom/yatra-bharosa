@@ -9,6 +9,7 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../trips/domain/entities/track_point.dart';
 import '../../../trips/domain/tracking/trip_format.dart';
+import '../../../trips/presentation/controllers/trip_planning_controllers.dart';
 import '../../../trips/presentation/controllers/trip_tracking_controllers.dart';
 import '../../../trips/presentation/widgets/recorded_trip_widgets.dart';
 import '../../domain/entities/shared_trip.dart';
@@ -16,8 +17,9 @@ import '../../domain/repositories/shared_trip_repository.dart';
 import '../controllers/shared_trip_controllers.dart';
 import '../widgets/sharing_widgets.dart';
 
-/// A guardian following one shared trip live (Supabase Realtime), with the
-/// last synchronised position and time and the connection status.
+/// One shared trip for a guardian. Active: followed live (Supabase Realtime),
+/// with the last synchronised position and time and the connection status.
+/// Past: its route and times only, no location.
 class SharedTripScreen extends ConsumerWidget {
   const SharedTripScreen({super.key, required this.tripId});
 
@@ -61,6 +63,7 @@ class SharedTripScreen extends ConsumerWidget {
           TripAccess.loading => [
             const LoadingStateView(message: 'Loading trip…'),
           ],
+          TripAccess.granted when !view.trip!.isActive => _past(view, notifier),
           TripAccess.granted => _live(view, now, notifier),
           final ended => [
             _AccessEnded(access: ended),
@@ -144,12 +147,7 @@ class SharedTripScreen extends ConsumerWidget {
           ),
         ),
       const SizedBox(height: 12),
-      TripRouteMap(
-        points: [for (final p in view.points) _asTrackPoint(trip.id, p)],
-        follow: true,
-        height: 320,
-        emptyMessage: 'No location received yet',
-      ),
+      _RouteMap(trip: trip, points: view.points),
       const SizedBox(height: 12),
       AppCard(
         padding: const EdgeInsets.all(16),
@@ -181,14 +179,84 @@ class SharedTripScreen extends ConsumerWidget {
                 label: 'Speed',
                 value: '${TripFormat.kmh(trip.lastSpeedMps!)} km/h',
               ),
-            TripInfoRow(
-              label: 'Started',
-              value: TripFormat.formatDateTime(trip.startedAt),
-            ),
+            ..._tripRows(trip),
           ],
         ),
       ),
     ];
+  }
+
+  List<Widget> _past(SharedTripView view, SharedTripViewNotifier notifier) {
+    final trip = view.trip!;
+    return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SharedTripStatusChip(status: trip.status),
+      ),
+      if (view.failure case final failure?)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: NoticeBanner(
+            icon: Icons.cloud_off_rounded,
+            message: 'This trip may be out of date. ${failure.userMessage}',
+            actionLabel: 'Retry',
+            onAction: notifier.refresh,
+          ),
+        ),
+      const SizedBox(height: 12),
+      _RouteMap(trip: trip, points: view.points),
+      const SizedBox(height: 12),
+      AppCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(children: _tripRows(trip)),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        'This trip is over, so live location is no longer shown.',
+        style: AppTheme.body,
+      ),
+    ];
+  }
+
+  static List<Widget> _tripRows(SharedTrip trip) => [
+    TripInfoRow(label: 'From', value: trip.originLabel),
+    TripInfoRow(label: 'Destination', value: trip.destinationLabel),
+    TripInfoRow(
+      label: 'Started',
+      value: TripFormat.formatDateTime(trip.startedAt),
+    ),
+    if (trip.endedAt case final endedAt?)
+      TripInfoRow(label: 'Ended', value: TripFormat.formatDateTime(endedAt)),
+  ];
+}
+
+/// The planned road route between From and Destination (when both were chosen
+/// on the map) with the recorded route on top.
+class _RouteMap extends ConsumerWidget {
+  const _RouteMap({required this.trip, required this.points});
+
+  final SharedTrip trip;
+  final List<SharedPoint> points;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final from = trip.origin;
+    final to = trip.destination;
+    // Extra help only: without it the places and recorded route still show.
+    final road = from == null || to == null
+        ? null
+        : ref.watch(plannedRouteProvider((from: from, to: to))).value;
+    return TripRouteMap(
+      points: [for (final p in points) _asTrackPoint(trip.id, p)],
+      follow: trip.isActive,
+      height: 320,
+      emptyMessage: trip.isActive
+          ? 'No location received yet'
+          : 'No route was recorded for this trip',
+      plannedFrom: from,
+      plannedTo: to,
+      plannedRoad: road?.points ?? const [],
+    );
   }
 
   static TrackPoint _asTrackPoint(String tripId, SharedPoint p) => TrackPoint(

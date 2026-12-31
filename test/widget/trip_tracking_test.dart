@@ -56,6 +56,7 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _startToPokhara(WidgetTester tester) async {
+  await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
   await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
   await _tapVisible(tester, find.text('Start travel'));
 }

@@ -37,10 +37,16 @@ class ConnectionChanged extends SharedTripEvent {
 }
 
 /// Trips shared with the signed-in user (guardian side). Everything is read
-/// under RLS: a revoked share or an ended trip simply stops being visible.
+/// under RLS: a revoked share simply stops being visible.
 abstract interface class SharedTripRepository {
-  /// My active shares, with the trips still visible to me.
+  /// Every trip shared with me, running or over. Throws when signed out: that
+  /// must never look like "nothing is shared".
   Future<List<({TripShareGrant grant, SharedTrip trip})>> sharedWithMe();
+
+  /// Emits whenever [sharedWithMe] may have changed: a trip was shared with me
+  /// or taken away, one of [activeTripIds] changed, or the live connection
+  /// (re)started and something may have been missed.
+  Stream<void> watchSharedWithMe(Set<String> activeTripIds);
 
   /// The trip, or null when I may no longer see it.
   Future<SharedTrip?> fetchTrip(String tripId);

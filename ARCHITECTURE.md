@@ -210,7 +210,7 @@ presentation ──► domain ◄── data
 
 ### ADR-21 — Family sharing: consent per trip, enforced in PostgreSQL (P4/P8 core)
 
-**Decision.** Being family (`family_links`, created by accepting a one-time invite code) grants **no** location access. A guardian reads a trip and its points only while that trip is shared with them (`trip_shares`), their link is active and the trip is active (`can_view_trip`, used by RLS and therefore by Realtime). Every write is a validated `security definer` RPC, and clients have no write grants. Feature code is in `lib/features/family/`:
+**Decision.** Being family (`family_links`, created by accepting a one-time invite code) grants **no** location access. A guardian reads a trip and its points only while that trip is shared with them (`trip_shares`), and their link is active (`can_view_trip`, used by RLS and therefore by Realtime). Every write is a validated `security definer` RPC, and clients have no write grants. Feature code is in `lib/features/family/`:
 
 - `domain`: entities, `FamilyRepository`, `TripSharingRemote`, `SharedTripRepository`, and `TripShareSync`.
 - `data/supabase`: the RPC and Realtime adapters.
@@ -225,7 +225,7 @@ The providers have no demo fallback: without Supabase they fail with `Configurat
 - **Starting** to share needs the server, because access is granted only after validation. A failure leaves the trip recording and is shown to the user.
 - **Stop** and **end** are written locally first (`stop_pending`; a shared trip that ended) and sent when online. Sign-out tries to send them first and warns if it can't.
 - **Uploads** run in the app's main isolate (`shareSyncLifecycleProvider`). If Android removes the app process while the tracker keeps recording, points wait in SQLite until the app is opened. A background upload worker is left for P7.
-- **On the guardian side**, `SharedTripViewNotifier` drops every position from memory as soon as access ends (share revoked, link removed or trip ended), then shows why from the share row.
+- **On the guardian side**, `SharedTripViewNotifier` drops every position from memory as soon as access ends (share revoked or link removed), then shows why from the share row.
 - **Connection status** combines the Realtime channel state with the freshness of `last_synced_at`: current up to 2 min, delayed up to 10 min, stale after that.
 
 ### ADR-23 — Offline-to-online sync: backoff, connectivity hint, honest freshness
@@ -252,7 +252,7 @@ The providers have no demo fallback: without Supabase they fail with `Configurat
 - `PlaceSearchRepository` (Photon) and `RouteRepository` (OSRM) live in `features/places` and are real in every flavour. `PHOTON_URL` and `OSRM_URL` select the servers.
 - `RoutePreview` appears only when both places have a position, and frames the whole route.
 - Places are held in memory until the trip starts; the trip then stores both names, both positions, and the planned distance and time (local schema v4).
-- Offline, a destination can be entered by name (no route), so a trip can always start.
+- From needs a map position before the trip can start (the profile's city is only a name). Offline, it can still be tapped on the map or taken from GPS; the destination may be entered by name (no route).
 
 **Why.** `flutter_map` is Flutter's counterpart to Leaflet and was already the project's map. The default servers are public community services with no uptime guarantee, and they receive the searched text and chosen coordinates; use own or paid servers before a wide release.
 
@@ -265,6 +265,18 @@ The providers have no demo fallback: without Supabase they fail with `Configurat
 **Errors.** Platform errors while starting become `TrackingFailure`. Web debug builds also print errors to the browser console with server code and response text, without URLs or SQL parameters.
 
 ---
+
+### ADR-26 — "Shared with you" lists past trips and updates itself
+
+**Decision.**
+
+- A trip that ends stays readable for the guardians it was shared with (migration `20261230000000`). Their access ends only when the traveller stops sharing or the family link is removed. Everyone else never had any.
+- Because ending no longer revokes, `TripShareSync` always sends a pending "stop" before "end".
+- `SharedWithMeNotifier` reloads on Realtime changes of the guardian's own `trip_shares` and of the active trips, every 30 s while the list is open, and on app resume. A failed load is shown as an error and never as an empty list.
+- Live location (position, freshness, Realtime) is shown only while the trip is active. A past trip shows its places, times and route.
+- The server trip stores the positions of From and Destination, so guardians see the planned road route too.
+
+**Why.** The list was loaded once and ending a trip hid it, so a guardian who looked before the start or after the end saw "No trips shared with you".
 
 ## 3. How to add a feature (pattern to follow)
 

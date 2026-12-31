@@ -82,16 +82,16 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/logo.png
+    - assets/yatra-bharosa-logo.png
     # Bundled Inter fonts (see assets/fonts/OFL.txt); google_fonts finds them here.
     - assets/fonts/
 
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/app_icon.png"
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/app_icon.png"
+  image_path: "assets/app_icon_shield.png"
+  # No adaptive icon: the trip notifications use the launcher icon, and
+  # Android cannot draw an adaptive one there.
   remove_alpha_ios: true
   background_color_ios: "#FFFFFF"
 

@@ -152,7 +152,8 @@ class _TripSharingCardState extends ConsumerState<TripSharingCard> {
           if (state == ShareState.none || state == ShareState.stopped)
             Text(
               'Only you can see this trip. Share it so chosen family members '
-              'can follow it live; they will see its route from the start.',
+              'can follow it live. They will see its route from the start, and '
+              'can still open it after it ends.',
               style: AppTheme.body,
             ),
           FormErrorBanner(_error),

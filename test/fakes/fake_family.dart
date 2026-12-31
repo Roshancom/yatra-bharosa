@@ -178,8 +178,8 @@ class FakeTripSharingRemote implements TripSharingRemote {
   @override
   Future<void> endTrip(String tripId, DateTime endedAt) async {
     _check('end');
+    // As on the server: whoever had access keeps it.
     ended.add(tripId);
-    shares[tripId] = {};
   }
 
   @override
@@ -231,9 +231,27 @@ class FakeSharedTripRepository implements SharedTripRepository {
     if (failWith != null) throw failWith!;
   }
 
-  /// Visible = active grant and active trip (what RLS allows).
+  /// Visible = share not revoked (what RLS allows).
   bool _visible(String tripId) =>
-      (grants[tripId]?.isActive ?? false) && (trips[tripId]?.isActive ?? false);
+      (grants[tripId]?.isActive ?? false) && trips.containsKey(tripId);
+
+  final _list = StreamController<void>.broadcast();
+
+  /// The trips the list last asked to watch.
+  Set<String>? watchedTrips;
+  int listCount = 0;
+
+  /// When set, loading the list waits for it.
+  Completer<void>? listGate;
+
+  /// Sends the Realtime signal that the list may have changed.
+  void pushList() => _list.add(null);
+
+  @override
+  Stream<void> watchSharedWithMe(Set<String> activeTripIds) {
+    watchedTrips = activeTripIds;
+    return _list.stream;
+  }
 
   /// Sends a Realtime event to whoever watches [tripId].
   void push(String tripId, SharedTripEvent event) => _live[tripId]?.add(event);
@@ -242,6 +260,8 @@ class FakeSharedTripRepository implements SharedTripRepository {
 
   @override
   Future<List<({TripShareGrant grant, SharedTrip trip})>> sharedWithMe() async {
+    listCount++;
+    await listGate?.future;
     _check();
     return [
       for (final id in trips.keys)

@@ -151,6 +151,22 @@ void main() {
     },
   );
 
+  test('stopped offline, then ended offline: access is revoked, not left '
+      'open by ending', () async {
+    final trip = await startTrip();
+    await sync.startSharing(trip, {'mother'});
+    await sync.syncNow();
+    server.failWith = const NetworkFailure('offline');
+    await sync.stopSharing(trip.id);
+    await store.endTrip(trip.id, now: _t0.add(const Duration(minutes: 30)));
+
+    server.failWith = null;
+    await sync.syncNow();
+    expect(server.shares[trip.id], isEmpty);
+    expect(server.calls.sublist(server.calls.length - 2), ['stop', 'end']);
+    expect(await sync.isSettled(), isTrue);
+  });
+
   test('ending a shared trip sends its last points, then ends it on the '
       'server', () async {
     final trip = await startTrip();
@@ -165,6 +181,7 @@ void main() {
     expect(server.uploaded.keys, containsAll(last.map((p) => p.id)));
     expect(server.ended, {trip.id});
     expect(server.calls.last, 'end');
+    expect(server.shares[trip.id], {'mother'}, reason: 'a past trip now');
     expect((await current(trip.id)).shareState, ShareState.stopped);
     expect(await sync.isSettled(), isTrue);
   });

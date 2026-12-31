@@ -27,7 +27,7 @@ class ShareSyncReport {
 /// Per trip, [syncNow]:
 ///  * active, recording   -> upload pending points (oldest first, batches)
 ///  * active, trip ended  -> upload remaining points, then end the trip on
-///                           the server (sharing ends with it)
+///                           the server; the family keeps seeing it as a past trip
 ///  * stop pending        -> revoke all access (no further uploads)
 /// Points are marked uploaded only when the server returns their ids, and the
 /// server ignores ids it already has, so retries never duplicate points.
@@ -141,10 +141,11 @@ class TripShareSync {
               trip.shareState == ShareState.endPending;
           if (ended && drained) await _end(trip);
         case ShareState.stopPending:
+          // Always revoke first: ending a trip leaves its guardians access.
+          await _remote.stopSharing(trip.id);
           if (trip.phase == TripPhase.completed) {
             await _end(trip);
           } else {
-            await _remote.stopSharing(trip.id);
             await _store.setShareState(trip.id, ShareState.stopped);
           }
         case ShareState.none || ShareState.stopped:

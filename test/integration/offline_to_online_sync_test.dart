@@ -198,7 +198,7 @@ void main() {
         travellerId: _owner,
         originLabel: 'Kathmandu',
         destinationLabel: 'Pokhara',
-        isActive: true,
+        status: SharedTripStatus.active,
         startedAt: t0,
         lastPointAt: catchUp.lastPointAt,
         lastSyncedAt: catchUp.lastSyncedAt,

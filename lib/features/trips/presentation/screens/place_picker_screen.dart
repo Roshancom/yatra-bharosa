@@ -28,6 +28,7 @@ class PlacePickerScreen extends ConsumerStatefulWidget {
     required this.title,
     this.initial,
     this.other,
+    this.allowNameOnly = true,
   });
 
   final String title;
@@ -36,16 +37,25 @@ class PlacePickerScreen extends ConsumerStatefulWidget {
   /// The other end of the trip, which must be a different place.
   final Place? other;
 
+  /// Whether a typed name without a map position may be chosen while search
+  /// is unavailable.
+  final bool allowNameOnly;
+
   static Future<Place?> open(
     BuildContext context, {
     required String title,
     Place? initial,
     Place? other,
+    bool allowNameOnly = true,
   }) => Navigator.of(context, rootNavigator: true).push<Place>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) =>
-          PlacePickerScreen(title: title, initial: initial, other: other),
+      builder: (_) => PlacePickerScreen(
+        title: title,
+        initial: initial,
+        other: other,
+        allowNameOnly: allowNameOnly,
+      ),
     ),
   );
 
@@ -197,8 +207,10 @@ class _PlacePickerScreenState extends ConsumerState<PlacePickerScreen> {
                           results: results,
                           onSelected: _selectResult,
                           onRetry: _picker.retrySearch,
-                          onUseName: (name) =>
-                              Navigator.of(context).pop(Place(name: name)),
+                          onUseName: widget.allowNameOnly
+                              ? (name) =>
+                                    Navigator.of(context).pop(Place(name: name))
+                              : null,
                         ),
                       ),
                     ),
@@ -274,8 +286,8 @@ class _SearchResults extends StatelessWidget {
   final VoidCallback onRetry;
 
   /// Continue with only the typed name when search cannot be reached, so a
-  /// trip can still be planned offline.
-  final ValueChanged<String> onUseName;
+  /// trip can still be planned offline. Null when a map position is needed.
+  final ValueChanged<String>? onUseName;
 
   @override
   Widget build(BuildContext context) {
@@ -314,12 +326,19 @@ class _SearchResults extends StatelessWidget {
             onAction: onRetry,
           ),
           const SizedBox(height: 8),
-          _PlaceTile(
-            icon: Icons.edit_location_alt_outlined,
-            title: 'Use "$query"',
-            subtitle: 'Name only, without a map or route',
-            onTap: () => onUseName(query),
-          ),
+          if (onUseName case final useName?)
+            _PlaceTile(
+              icon: Icons.edit_location_alt_outlined,
+              title: 'Use "$query"',
+              subtitle: 'Name only, without a map or route',
+              onTap: () => useName(query),
+            )
+          else
+            Text(
+              'You can still clear the search and tap your starting place on '
+              'the map.',
+              style: AppTheme.body,
+            ),
         ],
       ),
       _ => const Align(
