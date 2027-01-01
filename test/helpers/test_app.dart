@@ -4,12 +4,15 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yatra_bharosa/app/app.dart';
 import 'package:yatra_bharosa/core/config/app_env.dart';
+import 'package:yatra_bharosa/core/database/database_providers.dart';
 import 'package:yatra_bharosa/core/error/app_failure.dart';
 import 'package:yatra_bharosa/features/auth/auth_di.dart';
 import 'package:yatra_bharosa/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yatra_bharosa/features/auth/domain/repositories/profile_repository.dart';
 import 'package:yatra_bharosa/core/map/map_tile_config.dart';
 import 'package:yatra_bharosa/features/places/places_di.dart';
+import 'package:yatra_bharosa/features/profile_photo/data/memory_photo_files.dart';
+import 'package:yatra_bharosa/features/profile_photo/profile_photo_di.dart';
 import 'package:yatra_bharosa/features/settings/settings_di.dart';
 import 'package:yatra_bharosa/features/trips/presentation/controllers/trip_tracking_controllers.dart';
 import 'package:yatra_bharosa/features/trips/trips_di.dart';
@@ -20,6 +23,7 @@ import '../fakes/fake_auth_repository.dart';
 import '../fakes/fake_family.dart';
 import '../fakes/fake_location_service.dart';
 import '../fakes/fake_places.dart';
+import '../fakes/fake_profile_photo.dart';
 import '../fakes/fake_profile_repository.dart';
 import '../fakes/fake_recorded_trip_repository.dart';
 import '../fakes/fake_tracking_service.dart';
@@ -45,6 +49,11 @@ class TripFakes {
   final family = FakeFamilyRepository();
   final sharing = FakeTripSharingRemote();
   final shared = FakeSharedTripRepository();
+
+  // Profile photos (server and phone storage faked).
+  final photoStorage = FakePhotoStorage();
+  final photoFiles = MemoryPhotoFiles();
+  final keyValues = InMemoryKeyValueStore();
 }
 
 /// Environment used by widget tests: dev flavour, demo data, no Supabase.
@@ -82,6 +91,9 @@ Widget buildTestApp({
       familyRepositoryProvider.overrideWithValue(t.family),
       tripSharingRemoteProvider.overrideWithValue(t.sharing),
       sharedTripRepositoryProvider.overrideWithValue(t.shared),
+      keyValueStoreProvider.overrideWithValue(t.keyValues),
+      photoStorageProvider.overrideWithValue(t.photoStorage),
+      photoFilesProvider.overrideWithValue(t.photoFiles),
       clockTickProvider.overrideWith((ref) => Stream.value(testNow)),
       mapTilesEnabledProvider.overrideWithValue(false),
       placeSearchRepositoryProvider.overrideWithValue(t.places),

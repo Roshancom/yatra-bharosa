@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/domain/app_mode.dart';
+import '../../../../core/error/error_mapper.dart';
 import '../../../../core/presentation/avatar_palette.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -14,16 +15,56 @@ import '../../../../core/widgets/person_tile.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../core/widgets/status_chip.dart';
+import '../../../profile_photo/profile_photo_di.dart';
 import '../../../settings/presentation/app_mode_controller.dart';
 import '../../../trips/domain/tracking/trip_format.dart';
 import '../../../trips/presentation/controllers/trip_tracking_controllers.dart';
 import '../../../trips/presentation/widgets/recorded_trip_widgets.dart';
+import '../../domain/entities/family_member.dart';
+import '../controllers/family_controllers.dart';
 import '../controllers/shared_trip_controllers.dart';
 import '../widgets/sharing_widgets.dart';
 
-/// Abhibhavak home: every trip family members shared with me, active first.
+/// Abhibhavak home: every trip family members shared with me, active first,
+/// then everyone I follow.
 class SharedTripsScreen extends ConsumerWidget {
   const SharedTripsScreen({super.key});
+
+  Future<void> _remove(
+    BuildContext context,
+    WidgetRef ref,
+    FamilyMember member,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${member.name}?'),
+        content: const Text('You will no longer see their trips.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove', style: TextStyle(color: AppColors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    try {
+      await ref.read(unfollowProvider.notifier).unfollow(member);
+      message = '${member.name} removed.';
+    } catch (error) {
+      message =
+          '${member.name} was not removed. '
+          '${ErrorMapper.map(error).userMessage}';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,6 +73,15 @@ class SharedTripsScreen extends ConsumerWidget {
     final shared = ref.watch(sharedWithMeProvider);
     final notifier = ref.read(sharedWithMeProvider.notifier);
     final now = ref.watch(clockTickProvider).value ?? DateTime.now();
+    final following = ref.watch(followingProvider);
+    final followed = following ?? const <FamilyMember>[];
+    final familyError = ref.watch(familyMembersProvider).error;
+    final removing = ref.watch(unfollowProvider.select((u) => u.removing));
+
+    Future<void> refresh() {
+      ref.invalidate(familyMembersProvider);
+      return notifier.refresh();
+    }
 
     List<Widget> section(String title, Iterable<SharedTripItem> items) => [
       if (items.isNotEmpty) ...[
@@ -50,7 +100,7 @@ class SharedTripsScreen extends ConsumerWidget {
     ];
 
     return RefreshIndicator(
-      onRefresh: notifier.refresh,
+      onRefresh: refresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.screenHorizontalPadding,
@@ -71,13 +121,21 @@ class SharedTripsScreen extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 18),
-          Text('Shared with you', style: AppTheme.h1),
-          const SizedBox(height: 8),
-          Text('Trips your family has shared with you.', style: AppTheme.body),
-          const SizedBox(height: 18),
+          if (followed.isEmpty) ...[
+            Text('Shared with you', style: AppTheme.h1),
+            const SizedBox(height: 8),
+            Text(
+              'Trips your family has shared with you.',
+              style: AppTheme.body,
+            ),
+            const SizedBox(height: 18),
+          ] else if (shared.items?.isNotEmpty ?? false) ...[
+            Text('Shared trip with you', style: AppTheme.h1),
+            const SizedBox(height: 18),
+          ],
           ...switch (shared) {
             SharedWithMe(items: null, :final failure?) => [
-              ErrorStateView(failure: failure, onRetry: notifier.refresh),
+              ErrorStateView(failure: failure, onRetry: refresh),
             ],
             SharedWithMe(items: null) => [
               const LoadingStateView(message: 'Loading shared trips…'),
@@ -89,18 +147,35 @@ class SharedTripsScreen extends ConsumerWidget {
                   message:
                       'This list may be out of date. ${failure.userMessage}',
                   actionLabel: 'Retry',
-                  onAction: notifier.refresh,
+                  onAction: refresh,
                 ),
                 const SizedBox(height: AppTheme.blockGap),
               ],
-              if (items.isEmpty) ...[
-                const EmptyStateView(
-                  icon: Icons.people_outline_rounded,
-                  title: 'No trips shared with you',
+              if (following == null && familyError != null) ...[
+                NoticeBanner(
+                  icon: Icons.cloud_off_rounded,
                   message:
-                      'When a family member shares a trip with you, it shows '
-                      'here. To become family, enter their invite code.',
+                      'The people you follow could not be loaded. '
+                      '${ErrorMapper.map(familyError).userMessage}',
+                  actionLabel: 'Retry',
+                  onAction: refresh,
                 ),
+                const SizedBox(height: AppTheme.blockGap),
+              ],
+              if (items.isEmpty &&
+                  following == null &&
+                  familyError == null) ...[
+                const LoadingStateView(message: 'Loading family…'),
+              ] else if (items.isEmpty && followed.isEmpty) ...[
+                // Not when it is only unknown whom I follow.
+                if (following != null)
+                  const EmptyStateView(
+                    icon: Icons.people_outline_rounded,
+                    title: 'No trips shared with you',
+                    message:
+                        'When a family member shares a trip with you, it shows '
+                        'here. To become family, enter their invite code.',
+                  ),
                 const SizedBox(height: 12),
                 PrimaryButton(
                   label: 'Family & invite codes',
@@ -110,14 +185,70 @@ class SharedTripsScreen extends ConsumerWidget {
               ] else ...[
                 ...section('Active now', shared.active),
                 ...section('Past trips', shared.past),
-                TextButton(
-                  onPressed: () => context.push(AppRoutes.family),
-                  child: const Text('Family & invite codes'),
-                ),
+                if (followed.isEmpty)
+                  TextButton(
+                    onPressed: () => context.push(AppRoutes.family),
+                    child: const Text('Family & invite codes'),
+                  ),
               ],
             ],
           },
+          if (followed.isNotEmpty) ...[
+            if (shared.items?.isNotEmpty ?? true) const SizedBox(height: 8),
+            Text('Following', style: AppTheme.h1),
+            const SizedBox(height: 18),
+            for (final member in followed) ...[
+              _FollowingTile(
+                member: member,
+                onRemove: removing.contains(member.linkId)
+                    ? null
+                    : () => _remove(context, ref, member),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 12),
+            PrimaryButton(
+              label: 'Family & invite codes',
+              variant: PrimaryButtonVariant.outlinedNavy,
+              onPressed: () => context.push(AppRoutes.family),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// Someone I follow: photo or initial, name, and what is known of relation
+/// and contact number.
+class _FollowingTile extends ConsumerWidget {
+  const _FollowingTile({required this.member, required this.onRemove});
+
+  final FamilyMember member;
+
+  /// Null while the removal is running.
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final relation = member.relation?.trim() ?? '';
+    final phone = member.contactPhone?.trim() ?? '';
+    return PersonTile(
+      name: member.name,
+      photo: watchPhotoThumbnail(ref, member.photoPath),
+      // The relation is what the traveller called me in the invite.
+      subtitle: [
+        if (relation.isNotEmpty) 'Added you as: $relation',
+        if (phone.isNotEmpty) 'Contact: $phone',
+      ].join('\n'),
+      avatarColor: AvatarPalette.at(member.userId.hashCode),
+      trailing: TextButton(
+        onPressed: onRemove,
+        style: TextButton.styleFrom(foregroundColor: AppColors.red),
+        child: Text(
+          onRemove == null ? 'Removing…' : 'Remove',
+          semanticsLabel: 'Remove ${member.name}',
+        ),
       ),
     );
   }

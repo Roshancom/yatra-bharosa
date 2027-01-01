@@ -45,7 +45,12 @@ abstract interface class RecordedTripRepository {
   /// interrupted (app killed, phone restarted) so no distance spans the gap.
   Future<RecordedTrip> startNewSegment(String id);
 
-  Future<RecordedTrip> endTrip(String id, {required DateTime now});
+  /// [arrived] is whether the destination was reached; null when unknown.
+  Future<RecordedTrip> endTrip(
+    String id, {
+    required DateTime now,
+    bool? arrived,
+  });
 
   /// Removes a trip that never recorded anything (failed start).
   Future<void> discardTrip(String id);

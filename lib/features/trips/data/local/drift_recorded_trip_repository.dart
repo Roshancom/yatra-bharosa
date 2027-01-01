@@ -232,7 +232,11 @@ class DriftRecordedTripRepository
   );
 
   @override
-  Future<RecordedTrip> endTrip(String id, {required DateTime now}) {
+  Future<RecordedTrip> endTrip(
+    String id, {
+    required DateTime now,
+    bool? arrived,
+  }) {
     final nowMs = now.toUtc().millisecondsSinceEpoch;
     return _transition(
       id,
@@ -240,7 +244,8 @@ class DriftRecordedTripRepository
           'UPDATE local_trips SET '
           'paused_total_ms = paused_total_ms + CASE WHEN phase = ? '
           'THEN MAX(0, ? - COALESCE(paused_at_ms, ?)) ELSE 0 END, '
-          'phase = ?, ended_at_ms = ?, paused_at_ms = NULL, pause_reason = NULL '
+          'phase = ?, ended_at_ms = ?, arrived = ?, '
+          'paused_at_ms = NULL, pause_reason = NULL '
           'WHERE id = ? AND phase != ?',
       variables: [
         Variable.withString(_paused),
@@ -248,6 +253,7 @@ class DriftRecordedTripRepository
         Variable.withInt(nowMs),
         Variable.withString(_completed),
         Variable.withInt(nowMs),
+        Variable<bool>(arrived),
         Variable.withString(id),
         Variable.withString(_completed),
       ],
@@ -401,6 +407,7 @@ class DriftRecordedTripRepository
         },
       ),
       shareWith: _decodeIds(row.shareWith),
+      arrived: row.arrived,
     );
   }
 

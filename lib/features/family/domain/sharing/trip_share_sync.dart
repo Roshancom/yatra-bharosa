@@ -169,7 +169,11 @@ class TripShareSync {
   }
 
   Future<void> _end(RecordedTrip trip) async {
-    await _remote.endTrip(trip.id, trip.endedAt ?? _clock());
+    await _remote.endTrip(
+      trip.id,
+      trip.endedAt ?? _clock(),
+      arrived: !trip.isIncomplete,
+    );
     await _store.setShareState(trip.id, ShareState.stopped);
   }
 

@@ -141,7 +141,11 @@ class FakeRecordedTripRepository
   }
 
   @override
-  Future<RecordedTrip> endTrip(String id, {required DateTime now}) async {
+  Future<RecordedTrip> endTrip(
+    String id, {
+    required DateTime now,
+    bool? arrived,
+  }) async {
     final t = _require(id);
     if (t.phase == TripPhase.completed) return t;
     final extra = t.phase == TripPhase.paused
@@ -152,6 +156,7 @@ class FakeRecordedTripRepository
         t,
         phase: TripPhase.completed,
         endedAt: now,
+        arrived: arrived,
         pausedTotal: t.pausedTotal + extra,
       ),
     );
@@ -269,6 +274,7 @@ class FakeRecordedTripRepository
     ShareState? shareState,
     DateTime? lastUploadedAt,
     Set<String>? shareWith,
+    bool? arrived,
   }) => RecordedTrip(
     id: t.id,
     originLabel: t.originLabel,
@@ -287,5 +293,6 @@ class FakeRecordedTripRepository
     lastUploadedAt: lastUploadedAt ?? t.lastUploadedAt,
     planned: t.planned,
     shareWith: shareWith ?? t.shareWith,
+    arrived: arrived ?? t.arrived,
   );
 }

@@ -1,6 +1,13 @@
 import '../../../../core/domain/geo_point.dart';
 
-enum SharedTripStatus { active, completed, cancelled }
+enum SharedTripStatus {
+  active,
+  completed,
+
+  /// Ended before reaching the destination.
+  incomplete,
+  cancelled,
+}
 
 /// A trip as a guardian sees it (from the server; read access enforced by
 /// RLS: only guardians the traveller shared it with, until sharing is stopped
@@ -62,6 +69,7 @@ class SharedTrip {
     destinationLabel: row['destination_label'] as String,
     status: switch (row['status']) {
       'active' => SharedTripStatus.active,
+      'incomplete' => SharedTripStatus.incomplete,
       'cancelled' => SharedTripStatus.cancelled,
       _ => SharedTripStatus.completed,
     },

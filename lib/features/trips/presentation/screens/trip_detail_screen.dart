@@ -84,7 +84,7 @@ class _TripDetailBody extends ConsumerWidget {
                 ),
               ),
               Expanded(child: Text(trip.title, style: AppTheme.h1)),
-              TripPhaseChip(phase: trip.phase),
+              TripPhaseChip(trip: trip),
             ],
           ),
           const SizedBox(height: AppTheme.blockGap),

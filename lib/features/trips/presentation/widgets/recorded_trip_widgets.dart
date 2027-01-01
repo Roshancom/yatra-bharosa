@@ -345,19 +345,23 @@ class LocationProblemNotice extends ConsumerWidget {
 
 /// Recording / Paused / Completed chip.
 class TripPhaseChip extends StatelessWidget {
-  const TripPhaseChip({super.key, required this.phase});
+  const TripPhaseChip({super.key, required this.trip});
 
-  final TripPhase phase;
+  final RecordedTrip trip;
 
   @override
   Widget build(BuildContext context) {
-    return switch (phase) {
+    return switch (trip.phase) {
       TripPhase.recording => const StatusChip(
         label: 'Recording',
         tone: StatusChipTone.live,
       ),
       TripPhase.paused => const StatusChip(
         label: 'Paused',
+        tone: StatusChipTone.warning,
+      ),
+      TripPhase.completed when trip.isIncomplete => const StatusChip(
+        label: 'Incomplete',
         tone: StatusChipTone.warning,
       ),
       TripPhase.completed => const StatusChip(

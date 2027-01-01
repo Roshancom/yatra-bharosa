@@ -1,9 +1,11 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yatra_bharosa/core/database/app_database.dart';
+import 'package:yatra_bharosa/core/domain/geo_point.dart';
 import 'package:yatra_bharosa/core/error/app_failure.dart';
 import 'package:yatra_bharosa/features/trips/data/local/drift_recorded_trip_repository.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/location_fix.dart';
+import 'package:yatra_bharosa/features/trips/domain/entities/planned_route.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
 import 'package:yatra_bharosa/features/trips/domain/tracking/track_point_filter.dart';
 import 'package:yatra_bharosa/features/trips/domain/tracking/trip_recorder.dart';
@@ -128,6 +130,30 @@ void main() {
       expect(ended.endedAt, now);
       expect(tracker.running, isFalse);
       expect(await repo.currentTrip(), isNull);
+    });
+
+    test('arrival: an old point is replaced by a fresh position; an '
+        'inaccurate one is not used', () async {
+      final trip = await coordinator.start(
+        originLabel: 'Kathmandu',
+        destinationLabel: 'Pokhara',
+        planned: const PlannedRoute(destination: GeoPoint(28.21, 83.99)),
+      );
+      expect(await coordinator.hasArrived(trip), isNull, reason: 'no GPS');
+
+      LocationFix fix(double accuracyM) => LocationFix(
+        latitude: 28.21,
+        longitude: 83.99,
+        accuracyM: accuracyM,
+        recordedAt: now,
+      );
+      location.fix = fix(900);
+      expect(await coordinator.hasArrived(trip), isNull);
+      location.fix = fix(12);
+      expect(await coordinator.hasArrived(trip), isTrue);
+
+      final unplanned = await repo.endTrip(trip.id, now: now);
+      expect(unplanned.isIncomplete, isFalse, reason: 'unknown arrival');
     });
 
     group('reconcile (app start / return to foreground)', () {

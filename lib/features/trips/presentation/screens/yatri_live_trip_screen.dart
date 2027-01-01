@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_routes.dart';
@@ -30,7 +29,8 @@ final _batteryUnrestrictedProvider = FutureProvider.autoDispose<bool>(
 );
 
 /// Live trip: the route recorded so far on OpenStreetMap, current speed,
-/// distance, moving time and the latest GPS fix, with Pause/Resume and End.
+/// distance, moving time and the latest GPS fix, with End. A trip
+/// found paused starts recording again as soon as location can be used.
 ///
 /// Everything shown comes from the local database written by the background
 /// tracker, so the screen is identical after the app was closed and reopened.
@@ -44,8 +44,25 @@ class YatriLiveTripScreen extends ConsumerStatefulWidget {
 
 class _YatriLiveTripScreenState extends ConsumerState<YatriLiveTripScreen>
     with SubmitStateMixin {
-  Future<void> _pause(RecordedTrip trip) =>
-      submit(() => ref.read(tripTrackingCoordinatorProvider).pause(trip.id));
+  /// Tried once per visit; after a failure the Resume button is there.
+  bool _autoResumed = false;
+
+  /// Checking the position and saving the end of the trip.
+  bool _ending = false;
+
+  void _autoResume(RecordedTrip? trip) {
+    // Watched before the checks, so allowing location later resumes too.
+    final access = ref.watch(locationAccessProvider);
+    final canUseLocation =
+        access.hasValue && !access.isLoading && access.value == null;
+    if (_autoResumed || trip?.phase != TripPhase.paused || !canUseLocation) {
+      return;
+    }
+    _autoResumed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _resume(trip!);
+    });
+  }
 
   Future<void> _resume(RecordedTrip trip) async {
     await submit(
@@ -77,21 +94,56 @@ class _YatriLiveTripScreenState extends ConsumerState<YatriLiveTripScreen>
       ),
     );
     if (confirmed != true || !mounted) return;
-    final ok = await submit(
-      () => ref.read(tripTrackingCoordinatorProvider).end(trip.id),
-    );
-    if (ok && mounted) context.go(AppRoutes.yatriTripDetail(trip.id));
+    var ended = false;
+    setState(() => _ending = true);
+    await submit(() async {
+      final coordinator = ref.read(tripTrackingCoordinatorProvider);
+      // Recording goes on until the answer is known.
+      var arrived = await coordinator.hasArrived(trip);
+      if (arrived == null && mounted) arrived = await _askArrived(trip);
+      if (arrived == null) return;
+      await coordinator.end(trip.id, arrived: arrived);
+      ended = true;
+    });
+    if (!mounted) return;
+    setState(() => _ending = false);
+    if (ended) context.go(AppRoutes.yatriTripDetail(trip.id));
   }
+
+  /// Null when closed without an answer: the trip then keeps recording.
+  Future<bool?> _askArrived(RecordedTrip trip) => showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: AppColors.white,
+      title: Text('Did you reach ${trip.destinationLabel}?'),
+      content: Text(
+        'GPS could not confirm where you are now.',
+        style: AppTheme.body,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('No, I stopped earlier'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Yes, I arrived'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final current = ref.watch(currentTripProvider);
+    _autoResume(current.value);
     return switch (current) {
       AsyncValue(:final value?) => _LiveTripBody(
         trip: value,
         isSubmitting: isSubmitting,
+        isEnding: _ending,
         submitError: submitError,
-        onPause: () => _pause(value),
         onResume: () => _resume(value),
         onEnd: () => _end(value),
       ),
@@ -109,16 +161,16 @@ class _LiveTripBody extends ConsumerWidget {
   const _LiveTripBody({
     required this.trip,
     required this.isSubmitting,
+    required this.isEnding,
     required this.submitError,
-    required this.onPause,
     required this.onResume,
     required this.onEnd,
   });
 
   final RecordedTrip trip;
   final bool isSubmitting;
+  final bool isEnding;
   final String? submitError;
-  final VoidCallback onPause;
   final VoidCallback onResume;
   final VoidCallback onEnd;
 
@@ -135,6 +187,7 @@ class _LiveTripBody extends ConsumerWidget {
     final unrestricted = ref.watch(_batteryUnrestrictedProvider).value ?? true;
     final last = points.isEmpty ? null : points.last;
     final recording = trip.phase == TripPhase.recording;
+    final (people: sharedWith, :canAdd) = watchTripSharing(ref, trip);
 
     final speed =
         recording &&
@@ -210,7 +263,7 @@ class _LiveTripBody extends ConsumerWidget {
                 child: Text('To ${trip.destinationLabel}', style: AppTheme.h1),
               ),
               const SizedBox(width: 8),
-              TripPhaseChip(phase: trip.phase),
+              TripPhaseChip(trip: trip),
             ],
           ),
           const SizedBox(height: 4),
@@ -292,37 +345,28 @@ class _LiveTripBody extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppTheme.blockGap),
-          TripSharingCard(trip: trip),
+          if (sharedWith != null) ...[
+            const SizedBox(height: AppTheme.blockGap),
+            TripSharedWithCard(people: sharedWith),
+          ],
           FormErrorBanner(submitError),
           const SizedBox(height: AppTheme.blockGap),
-          if (recording)
-            PrimaryButton(
-              label: 'Pause recording',
-              variant: PrimaryButtonVariant.outlinedNavy,
-              onPressed: isSubmitting ? null : onPause,
-            )
-          else
+          if (!recording) ...[
             PrimaryButton(
               label: 'Resume recording',
               variant: PrimaryButtonVariant.filledTeal,
               onPressed: isSubmitting ? null : onResume,
             ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
+          ],
+          if (canAdd) ...[
+            ShareWithFamilyButton(trip: trip),
+            const SizedBox(height: 10),
+          ],
           PrimaryButton(
-            label: 'End trip',
+            label: isEnding ? 'Ending trip…' : 'End trip',
             variant: PrimaryButtonVariant.filledNavy,
             onPressed: isSubmitting ? null : onEnd,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            ref.watch(trackingServiceProvider).recordsInBackground
-                ? 'Recording continues with the screen off or the app closed. '
-                      'Use the notification to pause.'
-                : 'Keep this browser tab open: recording stops when it is '
-                      'closed or the device sleeps. The Android app records '
-                      'in the background.',
-            style: GoogleFonts.inter(fontSize: 12, color: AppColors.mutedText),
           ),
         ],
       ),

@@ -100,6 +100,13 @@ class SessionNotifier extends AsyncNotifier<SessionState> {
     }
   }
 
+  /// Takes over a profile that was changed on the server in the background.
+  void profileChanged(UserProfile profile) {
+    if (state.value case SignedIn(:final user) when user.id == profile.id) {
+      state = AsyncData(SignedIn(user, profile));
+    }
+  }
+
   Future<void> signOut() async {
     await ref.read(authRepositoryProvider).signOut();
     try {

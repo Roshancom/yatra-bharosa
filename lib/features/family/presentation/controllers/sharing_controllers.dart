@@ -7,30 +7,13 @@ import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../../trips/presentation/controllers/trip_tracking_controllers.dart';
 import '../../../../core/network/connectivity_monitor.dart';
 import '../../domain/sharing/sync_scheduler.dart';
-import '../../domain/sharing/sync_status.dart';
-import '../../domain/sharing/trip_share_sync.dart';
 import '../../family_di.dart';
-
-/// Points of [tripId] recorded but not yet confirmed by the server.
-final pendingUploadCountProvider = StreamProvider.autoDispose
-    .family<int, String>(
-      (ref, tripId) =>
-          ref.watch(tripShareStoreProvider).watchPendingPointCount(tripId),
-    );
 
 /// User ids that can currently follow [tripId] (asked from the server).
 final tripSharedWithProvider = FutureProvider.autoDispose
     .family<Set<String>, String>(
       (ref, tripId) => ref.watch(tripSharingRemoteProvider).sharedWith(tripId),
     );
-
-/// Last sync result per trip id.
-final shareSyncReportsProvider =
-    StreamProvider.autoDispose<Map<String, ShareSyncReport>>((ref) async* {
-      final sync = ref.watch(tripShareSyncProvider);
-      yield sync.reports;
-      yield* sync.reportChanges;
-    });
 
 /// The upload scheduler while a user is signed in on a build with Supabase
 /// configured; null otherwise. Kept alive by the app widget.
@@ -79,12 +62,4 @@ final syncSchedulerProvider = Provider<SyncScheduler?>((ref) {
     ref.read(errorReporterProvider).report(error, stack, context: 'sync start');
   });
   return scheduler;
-});
-
-/// Live state of the upload engine (idle / syncing / offline / retrying).
-final syncStatusProvider = StreamProvider.autoDispose<SyncStatus>((ref) async* {
-  final scheduler = ref.watch(syncSchedulerProvider);
-  if (scheduler == null) return;
-  yield scheduler.status;
-  yield* scheduler.statuses;
 });

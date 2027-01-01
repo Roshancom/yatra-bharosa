@@ -85,6 +85,24 @@ class SharedWithMeNotifier extends Notifier<SharedWithMe> {
     });
   }
 
+  /// Takes the trips of [travellerId] off the list at once, then reloads. A
+  /// load that started before is dropped, so it cannot bring them back.
+  void forget(String travellerId) {
+    _session = Object();
+    _running = null;
+    _again = false;
+    if (state.items case final items?) {
+      state = SharedWithMe(
+        items: [
+          for (final i in items)
+            if (i.trip.travellerId != travellerId) i,
+        ],
+        failure: state.failure,
+      );
+    }
+    unawaited(refresh());
+  }
+
   Future<void> _loop(Object session) async {
     bool current() => ref.mounted && identical(session, _session);
     do {
@@ -161,6 +179,58 @@ final sharedWithMeProvider =
     NotifierProvider.autoDispose<SharedWithMeNotifier, SharedWithMe>(
       SharedWithMeNotifier.new,
     );
+
+/// Links being removed, and links the server has removed.
+typedef Unfollowed = ({Set<String> removing, Set<String> removed});
+
+/// Stops following travellers. Not auto-disposed: a removal finishes even if
+/// its screen closes.
+class UnfollowNotifier extends Notifier<Unfollowed> {
+  @override
+  Unfollowed build() => (removing: const {}, removed: const {});
+
+  /// Removes the link on the server, which also revokes every trip shared
+  /// through it. Throws, and changes nothing here, when that fails.
+  Future<void> unfollow(FamilyMember member) async {
+    final link = member.linkId;
+    if (state.removing.contains(link)) return;
+    state = (removing: {...state.removing, link}, removed: state.removed);
+    try {
+      await ref
+          .read(familyRepositoryProvider)
+          .removeLink(link)
+          .timeout(const Duration(seconds: 15));
+      state = (removing: state.removing, removed: {...state.removed, link});
+      if (ref.read(sharedWithMeProvider.exists)) {
+        ref.read(sharedWithMeProvider.notifier).forget(member.userId);
+      }
+    } finally {
+      state = (
+        removing: {...state.removing}..remove(link),
+        removed: state.removed,
+      );
+      // Also after a failure: the server may have done it although the answer
+      // got lost, or the traveller may have ended the link first.
+      ref.invalidate(familyMembersProvider);
+    }
+  }
+}
+
+final unfollowProvider = NotifierProvider<UnfollowNotifier, Unfollowed>(
+  UnfollowNotifier.new,
+);
+
+/// Travellers I follow, whether or not they share a trip now. Null until the
+/// family was loaded once; a failed reload keeps the earlier list.
+final followingProvider = Provider.autoDispose<List<FamilyMember>?>((ref) {
+  final removed = ref.watch(unfollowProvider.select((u) => u.removed));
+  final all = ref.watch(familyMembersProvider).value;
+  if (all == null) return null;
+  return [
+    for (final m in all)
+      if (m.role == FamilyRole.traveller && !removed.contains(m.linkId)) m,
+  ];
+});
 
 /// Whether the guardian may still see the trip.
 enum TripAccess {

@@ -58,6 +58,7 @@ class RecordedTrip {
     this.lastUploadedAt,
     this.planned = const PlannedRoute(),
     this.shareWith = const {},
+    this.arrived,
   });
 
   final String id;
@@ -89,9 +90,16 @@ class RecordedTrip {
   /// access: [shareState] says whether the server granted it.
   final Set<String> shareWith;
 
+  /// Whether the trip ended at its destination. Null while active and for
+  /// trips that ended before this was recorded.
+  final bool? arrived;
+
   String get title => '$originLabel to $destinationLabel';
 
   bool get isActive => phase != TripPhase.completed;
+
+  /// Ended before reaching the destination.
+  bool get isIncomplete => phase == TripPhase.completed && arrived == false;
 
   double get distanceKm => distanceMeters / 1000;
 

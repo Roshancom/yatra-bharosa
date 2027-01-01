@@ -46,6 +46,7 @@ class FakeProfileRepository implements ProfileRepository {
     phoneNumber: draft.phoneNumber,
     city: draft.city,
     emergencyContact: draft.emergencyContact,
+    photoPath: profiles[userId]?.photoPath,
   );
 
   @override
@@ -62,6 +63,17 @@ class FakeProfileRepository implements ProfileRepository {
     if (networkDown) throw const NetworkFailure();
     if (!profiles.containsKey(userId)) throw const NotFoundFailure();
     return profiles[userId] = _cache[userId] = _from(userId, draft);
+  }
+
+  @override
+  Future<UserProfile> updatePhotoPath(String userId, String? path) async {
+    if (networkDown) throw const NetworkFailure();
+    final current = profiles[userId];
+    if (current == null) throw const NotFoundFailure();
+    return profiles[userId] = _cache[userId] = UserProfile.fromJson({
+      ...current.toJson(),
+      'photoPath': path,
+    });
   }
 
   @override

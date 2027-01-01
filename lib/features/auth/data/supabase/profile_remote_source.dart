@@ -19,16 +19,15 @@ class SupabaseProfileRemoteSource implements ProfileRemoteSource {
 
   final SupabaseClient _client;
 
-  static const _columns =
-      'id, full_name, contact_phone, city, emergency_contact_phone, phone_e164';
-
+  // Every column of the user's own row, so the app also works with a server
+  // that does not have the newest ones yet.
   @override
   Future<Map<String, Object?>?> fetch(String userId) =>
-      _client.from('profiles').select(_columns).eq('id', userId).maybeSingle();
+      _client.from('profiles').select().eq('id', userId).maybeSingle();
 
   @override
   Future<Map<String, Object?>> insert(Map<String, Object?> row) =>
-      _client.from('profiles').insert(row).select(_columns).single();
+      _client.from('profiles').insert(row).select().single();
 
   @override
   Future<Map<String, Object?>?> update(
@@ -38,6 +37,6 @@ class SupabaseProfileRemoteSource implements ProfileRemoteSource {
       .from('profiles')
       .update(changes)
       .eq('id', userId)
-      .select(_columns)
+      .select()
       .maybeSingle();
 }

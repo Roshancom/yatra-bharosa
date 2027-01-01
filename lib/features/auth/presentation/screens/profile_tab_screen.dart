@@ -8,9 +8,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/mode_switch.dart';
-import '../../../../core/widgets/person_tile.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/domain/app_mode.dart';
+import '../../../profile_photo/presentation/editable_profile_photo.dart';
+import '../../../profile_photo/profile_photo_di.dart';
 import '../../../settings/presentation/app_mode_controller.dart';
 import '../../../trips/presentation/controllers/trip_tracking_controllers.dart';
 import '../../../trips/trips_di.dart';
@@ -32,6 +33,7 @@ class ProfileTabScreen extends ConsumerWidget {
     // session is being torn down.
     if (profile == null) return const SizedBox.shrink();
     final activeTrip = ref.watch(currentTripProvider).value;
+    final photoWaiting = ref.watch(pendingPhotoProvider).value?.path != null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -61,13 +63,11 @@ class ProfileTabScreen extends ConsumerWidget {
             mode: mode,
             child: Row(
               children: [
-                PersonAvatar(
+                EditableProfilePhoto(
                   initial: profile.initial,
                   color: mode == AppMode.abhibhavak
                       ? AppColors.navy
                       : AppColors.teal,
-                  size: 52,
-                  fontSize: 20,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -86,42 +86,20 @@ class ProfileTabScreen extends ConsumerWidget {
                       if (account?.email != null)
                         Text(account!.email!, style: AppTheme.body),
                       Text(profile.phoneNumber, style: AppTheme.body),
-                      Text(profile.city, style: AppTheme.body),
+                      if (profile.city.isNotEmpty)
+                        Text(
+                          'Permanent address: ${profile.city}',
+                          style: AppTheme.body,
+                        ),
+                      if (photoWaiting)
+                        Text('Photo waiting to upload', style: AppTheme.body),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppTheme.blockGap),
-          SizedBox(
-            width: double.infinity,
-            child: AppCard(
-              mode: mode,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SAFETY & SYNC ARCHITECTURE',
-                    style: AppTheme.labelUppercase,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    profile.emergencyContact != null &&
-                            profile.emergencyContact!.isNotEmpty
-                        ? 'Emergency contact: ${profile.emergencyContact}'
-                        : 'Emergency contact: Not set (add one for SOS alerts)',
-                    style: AppTheme.bodyPrimary,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Connectivity mode: Online → SMS fallback → Offline local queue',
-                    style: AppTheme.body,
-                  ),
-                ],
-              ),
-            ),
-          ),
+
           const SizedBox(height: 20),
           PrimaryButton(
             label: 'Edit profile',

@@ -40,10 +40,18 @@ class DefaultProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<UserProfile> updateProfile(String userId, ProfileDraft draft) async {
-    final row = await ErrorMapper.guard(
-      () => _remote.update(userId, _toColumns(draft)),
-    );
+  Future<UserProfile> updateProfile(String userId, ProfileDraft draft) =>
+      _update(userId, _toColumns(draft));
+
+  @override
+  Future<UserProfile> updatePhotoPath(String userId, String? path) =>
+      _update(userId, {'photo_path': path});
+
+  Future<UserProfile> _update(
+    String userId,
+    Map<String, Object?> changes,
+  ) async {
+    final row = await ErrorMapper.guard(() => _remote.update(userId, changes));
     if (row == null) {
       throw const NotFoundFailure('Profile row not found for update');
     }
@@ -77,5 +85,6 @@ class DefaultProfileRepository implements ProfileRepository {
     city: (row['city'] as String?) ?? '',
     emergencyContact: row['emergency_contact_phone'] as String?,
     verifiedPhone: row['phone_e164'] as String?,
+    photoPath: row['photo_path'] as String?,
   );
 }

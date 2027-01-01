@@ -92,6 +92,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
           userId: r['other_id'] as String,
           name: (r['other_name'] ?? r['label'] ?? 'Family member') as String,
           relation: r['relation'] as String?,
+          contactPhone: r['contact_phone'] as String?,
+          emergencyPhone: r['emergency_phone'] as String?,
+          photoPath: r['photo_path'] as String?,
           since: DateTime.parse(r['created_at'] as String).toUtc(),
         ),
     ];

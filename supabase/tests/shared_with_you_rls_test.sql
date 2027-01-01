@@ -160,11 +160,38 @@ select tt.val('select public.stop_trip_sharing(' || quote_literal(:T1) || ')::te
 select tt.check(tt.listed(:S) = 'none' and tt.sees(:S) = '0/0/3',
   'the Yatri can also stop sharing a completed trip');
 
+-- ---- Ended before the destination -------------------------------------------
+select tt.check(tt.err('select public.end_shared_trip(' || quote_literal(:T3) || ', now(), false)', :U)
+  like 'YB_TRIP_NOT_FOUND%', 'a guardian cannot mark a trip incomplete');
+select tt.val('select public.end_shared_trip(' || quote_literal(:T3) || ', now(), false)::text', :Y);
+select tt.check(tt.listed(:U) = '3:incomplete', 'a trip that stopped short is listed as incomplete');
+select tt.check(tt.err(tt.share(:T3, quote_literal(:S)), :Y) like 'YB_TRIP_ENDED%',
+  'nobody can be added to an incomplete trip');
+select tt.check(not has_function_privilege('anon',
+  'public.end_shared_trip(uuid, timestamptz, boolean)', 'execute'), 'anonymous users cannot end trips');
+
 update public.trips set status = 'cancelled' where id = :T3;
 select tt.check(tt.listed(:U) = '3:cancelled', 'a cancelled trip stays listed');
 
 select tt.check(not has_function_privilege('anon',
   'public.share_trip(uuid, text, text, timestamptz, uuid[], double precision, double precision, double precision, double precision)',
   'execute'), 'anonymous users cannot share trips');
+
+-- ---- Family phone numbers ---------------------------------------------------
+update public.profiles set contact_phone = '+9779800000001', emergency_contact_phone = '+9779800000002'
+ where id in (:Y, :S);
+select tt.check(tt.val('select contact_phone || ''/'' || emergency_phone from public.list_family() where other_id = '
+  || quote_literal(:S), :Y) = '+9779800000001/+9779800000002', 'the Yatri gets the numbers of their guardian');
+select tt.check(tt.val('select count(*) from public.list_family() where contact_phone = ''+9779800000001'' and emergency_phone is null and other_id = '
+  || quote_literal(:Y), :S) = '1', 'a guardian gets the contact number of the Yatri, not the emergency number');
+select tt.check(tt.val('select count(*) from public.list_family()', :X) = '0', 'a stranger gets no numbers');
+select tt.check(tt.val('select count(*) from public.profiles', :Y) = '1', 'profiles themselves stay private');
+select tt.val('select public.remove_family_link(''00000000-0000-0000-0000-0000000000c1'')::text', :Y);
+select tt.check(tt.val('select count(*) from public.list_family() where contact_phone is not null', :Y) = '0',
+  'the numbers are gone once the link is removed');
+select tt.check(tt.val('select count(*) from public.list_family() where other_id = ' || quote_literal(:Y), :S) = '0',
+  'the guardian loses the number of the Yatri with the link');
+select tt.check(not has_function_privilege('anon', 'public.list_family()', 'execute'),
+  'anonymous users cannot list family');
 
 rollback;

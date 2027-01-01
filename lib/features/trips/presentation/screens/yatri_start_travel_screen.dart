@@ -255,7 +255,7 @@ class _YatriStartTravelScreenState extends ConsumerState<YatriStartTravelScreen>
           ],
           const SizedBox(height: 16),
           Text(
-            'Share this trip with (optional)'.toUpperCase(),
+            'Share this trip with family'.toUpperCase(),
             style: AppTheme.labelUppercase,
           ),
           const SizedBox(height: 10),

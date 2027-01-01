@@ -11,6 +11,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/dashed_border.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../profile_photo/presentation/editable_profile_photo.dart';
 import '../../../settings/presentation/app_mode_controller.dart';
 import '../../../trips/presentation/controllers/trip_tracking_controllers.dart';
 import '../../domain/entities/user_profile.dart';
@@ -120,7 +121,15 @@ class _CreateProfileScreenState extends ConsumerState<CreateProfileScreen>
           Text('Signed in as ${account!.email}', style: AppTheme.body),
         ],
         const SizedBox(height: 22),
-        Center(child: _InitialAvatar(name: _name.text)),
+        Center(
+          child: _isEditing
+              ? EditableProfilePhoto(
+                  initial: ref.watch(userProfileProvider)?.initial ?? '?',
+                  color: AppColors.teal,
+                  size: 96,
+                )
+              : _InitialAvatar(name: _name.text),
+        ),
         const SizedBox(height: 22),
         LabeledTextField(
           label: 'Full name',
@@ -143,7 +152,7 @@ class _CreateProfileScreenState extends ConsumerState<CreateProfileScreen>
         ),
         const SizedBox(height: AppTheme.blockGap),
         LabeledTextField(
-          label: 'City',
+          label: 'Permanent address',
           controller: _city,
           hintText: 'Kathmandu',
           validator: AuthValidators.city,
@@ -179,7 +188,8 @@ class _CreateProfileScreenState extends ConsumerState<CreateProfileScreen>
   }
 }
 
-/// Circle showing the user's initial. Photo upload is a later phase.
+/// Circle showing the user's initial. A photo can be added once the profile
+/// exists.
 class _InitialAvatar extends StatelessWidget {
   const _InitialAvatar({required this.name});
 

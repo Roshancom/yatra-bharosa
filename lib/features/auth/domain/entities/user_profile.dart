@@ -11,14 +11,21 @@ class UserProfile {
     required this.city,
     this.emergencyContact,
     this.verifiedPhone,
+    this.photoPath,
   });
 
   final String id;
   final String fullName;
   final String phoneNumber;
+
+  /// The permanent address. The name is that of the `city` column, which older
+  /// app versions still use.
   final String city;
   final String? emergencyContact;
   final String? verifiedPhone;
+
+  /// The user's photo in Storage, or null without one.
+  final String? photoPath;
 
   String get initial =>
       fullName.trim().isEmpty ? '?' : fullName.trim()[0].toUpperCase();
@@ -30,6 +37,7 @@ class UserProfile {
     'city': city,
     'emergencyContact': emergencyContact,
     'verifiedPhone': verifiedPhone,
+    'photoPath': photoPath,
   };
 
   factory UserProfile.fromJson(Map<String, Object?> json) => UserProfile(
@@ -39,6 +47,7 @@ class UserProfile {
     city: (json['city'] as String?) ?? '',
     emergencyContact: json['emergencyContact'] as String?,
     verifiedPhone: json['verifiedPhone'] as String?,
+    photoPath: json['photoPath'] as String?,
   );
 }
 

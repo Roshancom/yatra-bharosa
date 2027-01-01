@@ -59,6 +59,10 @@ class LocalTrips extends Table {
   /// the server.
   TextColumn get shareWith => text().nullable()();
 
+  /// Whether the trip ended at its destination (schema v5). Null while active
+  /// and for trips that ended before this was recorded.
+  BoolColumn get arrived => boolean().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

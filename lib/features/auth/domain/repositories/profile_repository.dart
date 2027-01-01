@@ -12,6 +12,9 @@ abstract interface class ProfileRepository {
 
   Future<UserProfile> updateProfile(String userId, ProfileDraft draft);
 
+  /// Points the profile at another photo file, or at none.
+  Future<UserProfile> updatePhotoPath(String userId, String? path);
+
   /// Removes data cached for the user on this phone (called on sign-out).
   Future<void> clearLocal();
 }

@@ -82,15 +82,27 @@ class SupabaseTripSharingRemote implements TripSharingRemote {
   );
 
   @override
-  Future<void> endTrip(String tripId, DateTime endedAt) => _call(
-    () => _client.rpc<void>(
-      'end_shared_trip',
-      params: {
-        'p_trip': tripId,
-        'p_ended_at': endedAt.toUtc().toIso8601String(),
-      },
-    ),
-  );
+  Future<void> endTrip(
+    String tripId,
+    DateTime endedAt, {
+    required bool arrived,
+  }) => _call(() async {
+    final params = {
+      'p_trip': tripId,
+      'p_ended_at': endedAt.toUtc().toIso8601String(),
+    };
+    try {
+      await _client.rpc<void>(
+        'end_shared_trip',
+        params: {...params, if (!arrived) 'p_arrived': false},
+      );
+    } on PostgrestException catch (e) {
+      // A server without migration 20261231000000 cannot store "incomplete".
+      // The trip must still end there.
+      if (e.code != 'PGRST202' || arrived) rethrow;
+      await _client.rpc<void>('end_shared_trip', params: params);
+    }
+  });
 
   @override
   Future<Set<String>> uploadPoints(String tripId, List<TrackPoint> points) =>
