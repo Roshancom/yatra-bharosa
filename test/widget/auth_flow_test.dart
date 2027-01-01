@@ -604,13 +604,20 @@ void main() {
       _router(tester).go(AppRoutes.yatriProfile);
       await tester.pumpAndSettle();
       expect(find.text('Sita Sharma'), findsOneWidget);
-      expect(find.text('Kathmandu'), findsOneWidget);
+      // A value saved when the field was still called City.
+      expect(find.text('Permanent address: Kathmandu'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Edit profile'));
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
       expect(find.text('Edit your profile'), findsOneWidget);
       expect(find.text('Step 1 of 1'), findsNothing);
+      expect(find.text('Permanent address'), findsOneWidget);
+      expect(find.text('City'), findsNothing);
+      final address = tester.widget<TextFormField>(
+        find.byType(TextFormField).at(2),
+      );
+      expect(address.controller!.text, 'Kathmandu');
       await typeInto(tester, 2, 'Pokhara');
       await tester.ensureVisible(find.text('Save and continue'));
       await tester.tap(find.text('Save and continue'));
@@ -629,7 +636,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Enter your full name'), findsOneWidget);
       expect(find.text('Enter your phone number'), findsOneWidget);
-      expect(find.text('Enter your city'), findsOneWidget);
+      expect(find.text('Enter your permanent address'), findsOneWidget);
       await typeInto(tester, 0, 'Sita');
       await typeInto(tester, 1, '12345');
       await typeInto(tester, 2, 'Pokhara');

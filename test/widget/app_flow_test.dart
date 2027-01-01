@@ -77,6 +77,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'End trip'));
     await tester.pumpAndSettle();
+    // No GPS position yet, so the traveller says whether they arrived.
+    await tester.tap(find.text('Yes, I arrived'));
+    await tester.pumpAndSettle();
 
     // The finished trip opens in its detail view and is listed in My trips.
     expect(find.text('Kathmandu to Pokhara'), findsOneWidget);

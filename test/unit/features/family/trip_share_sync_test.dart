@@ -173,13 +173,18 @@ void main() {
     await sync.startSharing(trip, {'mother'});
     await sync.syncNow();
     final last = await record(trip, 2);
-    await store.endTrip(trip.id, now: _t0.add(const Duration(minutes: 30)));
+    await store.endTrip(
+      trip.id,
+      now: _t0.add(const Duration(minutes: 30)),
+      arrived: false,
+    );
 
     expect(await sync.isSettled(), isFalse);
     await sync.syncNow();
 
     expect(server.uploaded.keys, containsAll(last.map((p) => p.id)));
     expect(server.ended, {trip.id});
+    expect(server.incomplete, {trip.id});
     expect(server.calls.last, 'end');
     expect(server.shares[trip.id], {'mother'}, reason: 'a past trip now');
     expect((await current(trip.id)).shareState, ShareState.stopped);

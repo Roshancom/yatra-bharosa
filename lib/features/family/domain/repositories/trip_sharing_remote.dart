@@ -13,7 +13,12 @@ abstract interface class TripSharingRemote {
 
   Future<void> stopSharing(String tripId);
 
-  Future<void> endTrip(String tripId, DateTime endedAt);
+  /// [arrived] is false when the trip ended before its destination.
+  Future<void> endTrip(
+    String tripId,
+    DateTime endedAt, {
+    required bool arrived,
+  });
 
   /// Uploads [points]; returns the ids the server has stored.
   Future<Set<String>> uploadPoints(String tripId, List<TrackPoint> points);

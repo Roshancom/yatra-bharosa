@@ -11,6 +11,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -92,6 +93,29 @@ void main() {
         expect(row.data['share_state'], 'active');
         expect(row.data['planned_distance_m'], isNull);
         expect(row.data['share_with'], isNull);
+      },
+    );
+  });
+
+  test('a trip completed with v4 is kept by v5, arrival unknown', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) => batch.customStatement(
+        'INSERT INTO local_trips (id, owner_id, origin_label, '
+        'destination_label, phase, started_at_ms, ended_at_ms) '
+        "VALUES ('t1', 'u1', 'Kathmandu', 'Pokhara', 'completed', 1000, 2000)",
+      ),
+      validateItems: (newDb) async {
+        final row = await newDb
+            .customSelect('SELECT * FROM local_trips')
+            .getSingle();
+        expect(row.data['phase'], 'completed');
+        expect(row.data['ended_at_ms'], 2000);
+        expect(row.data['arrived'], isNull);
       },
     );
   });

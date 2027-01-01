@@ -135,7 +135,7 @@ class _TripTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              TripPhaseChip(phase: trip.phase),
+              TripPhaseChip(trip: trip),
             ],
           ),
         ),

@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import '../../../../core/domain/geo_point.dart';
 import '../../../../core/error/app_failure.dart';
 import '../entities/planned_route.dart';
 import '../entities/recorded_trip.dart';
 import '../repositories/recorded_trip_repository.dart';
 import '../services/location_service.dart';
 import '../services/tracking_service.dart';
+import 'trip_arrival.dart';
 
 /// Start / pause / resume / end, keeping the stored trip and the background
 /// tracker in step. The UI calls only this; it never talks to the tracker or
@@ -91,9 +95,57 @@ class TripTrackingCoordinator {
     return trip;
   }
 
-  Future<RecordedTrip> end(String tripId) async {
+  /// Whether the traveller is at the destination of [trip] now, or null when
+  /// GPS cannot tell (no recent, accurate position, or no destination on the
+  /// map) and the traveller has to say.
+  Future<bool?> hasArrived(RecordedTrip trip) async {
+    final destination = trip.planned.destination;
+    if (destination == null) return null;
+
+    final last = await _repository.lastPoint(trip.id);
+    final recorded =
+        last != null &&
+            TripArrival.isReliable(
+              recordedAt: last.recordedAt,
+              accuracyM: last.accuracyM,
+              now: _clock(),
+            )
+        ? last
+        : null;
+    var position = recorded == null
+        ? null
+        : GeoPoint(recorded.latitude, recorded.longitude);
+    // While moving, points arrive every few seconds. After a gap ask the GPS
+    // again; the recorded point is still used if that fails.
+    if (recorded == null ||
+        _clock().difference(recorded.recordedAt) > _pointFreshness) {
+      position = await _positionNow() ?? position;
+    }
+    return position == null ? null : TripArrival.isNear(position, destination);
+  }
+
+  static const _pointFreshness = Duration(seconds: 30);
+  static const _arrivalFixTimeout = Duration(seconds: 10);
+
+  Future<GeoPoint?> _positionNow() async {
+    try {
+      final fix = await _location.currentFix().timeout(_arrivalFixTimeout);
+      final reliable = TripArrival.isReliable(
+        recordedAt: fix.recordedAt,
+        accuracyM: fix.accuracyM,
+        now: _clock(),
+      );
+      return reliable ? GeoPoint(fix.latitude, fix.longitude) : null;
+    } on AppFailure {
+      return null;
+    } on TimeoutException {
+      return null;
+    }
+  }
+
+  Future<RecordedTrip> end(String tripId, {bool? arrived}) async {
     await _tracker.stop();
-    return _repository.endTrip(tripId, now: _clock());
+    return _repository.endTrip(tripId, now: _clock(), arrived: arrived);
   }
 
   /// Brings the tracker in line with the stored trip. Called when the app

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -16,6 +18,7 @@ class PersonTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.boxShadow,
+    this.photo,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
   });
 
@@ -27,6 +30,9 @@ class PersonTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final List<BoxShadow>? boxShadow;
+
+  /// Shown instead of the initial when there is one.
+  final Uint8List? photo;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -54,7 +60,11 @@ class PersonTile extends StatelessWidget {
             padding: padding,
             child: Row(
               children: [
-                PersonAvatar(initial: initial, color: avatarColor),
+                PersonAvatar(
+                  initial: initial,
+                  color: avatarColor,
+                  photo: photo,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -69,15 +79,17 @@ class PersonTile extends StatelessWidget {
                           color: AppColors.text,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.mutedText,
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.mutedText,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -113,6 +125,7 @@ class PersonAvatar extends StatelessWidget {
     this.fontSize = 16,
     this.borderColor,
     this.borderWidth = 0,
+    this.photo,
   });
 
   final String initial;
@@ -122,8 +135,19 @@ class PersonAvatar extends StatelessWidget {
   final Color? borderColor;
   final double borderWidth;
 
+  /// Shown instead of the initial when there is one.
+  final Uint8List? photo;
+
   @override
   Widget build(BuildContext context) {
+    final letter = Text(
+      initial,
+      style: GoogleFonts.inter(
+        fontSize: fontSize,
+        fontWeight: FontWeight.w700,
+        color: AppColors.white,
+      ),
+    );
     return Container(
       width: size,
       height: size,
@@ -135,14 +159,18 @@ class PersonAvatar extends StatelessWidget {
             ? Border.all(color: borderColor!, width: borderWidth)
             : null,
       ),
-      child: Text(
-        initial,
-        style: GoogleFonts.inter(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          color: AppColors.white,
-        ),
-      ),
+      child: photo == null
+          ? letter
+          : ClipOval(
+              child: Image.memory(
+                photo!,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => letter,
+              ),
+            ),
     );
   }
 }

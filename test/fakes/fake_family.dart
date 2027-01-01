@@ -83,20 +83,36 @@ class FakeFamilyRepository implements FamilyRepository {
     members_.removeWhere((m) => m.linkId == linkId);
   }
 
-  static FamilyMember guardian(String id, String name) => FamilyMember(
+  static FamilyMember guardian(
+    String id,
+    String name, {
+    String? phone,
+    String? emergency,
+    String? photoPath,
+  }) => FamilyMember(
     linkId: 'link-$id',
     role: FamilyRole.guardian,
     userId: id,
     name: name,
     relation: 'Mother',
+    contactPhone: phone,
+    emergencyPhone: emergency,
+    photoPath: photoPath,
     since: DateTime.utc(2026, 12, 1),
   );
 
-  static FamilyMember traveller(String id, String name) => FamilyMember(
+  static FamilyMember traveller(
+    String id,
+    String name, {
+    String? relation,
+    String? phone,
+  }) => FamilyMember(
     linkId: 'link-$id',
     role: FamilyRole.traveller,
     userId: id,
     name: name,
+    relation: relation,
+    contactPhone: phone,
     since: DateTime.utc(2026, 12, 1),
   );
 }
@@ -113,6 +129,9 @@ class FakeTripSharingRemote implements TripSharingRemote {
   /// trip id -> guardians with access.
   final shares = <String, Set<String>>{};
   final ended = <String>{};
+
+  /// Ended trips that did not reach their destination.
+  final incomplete = <String>{};
   final uploaded = <String, TrackPoint>{};
   final calls = <String>[];
 
@@ -176,8 +195,13 @@ class FakeTripSharingRemote implements TripSharingRemote {
   }
 
   @override
-  Future<void> endTrip(String tripId, DateTime endedAt) async {
+  Future<void> endTrip(
+    String tripId,
+    DateTime endedAt, {
+    required bool arrived,
+  }) async {
     _check('end');
+    if (!arrived) incomplete.add(tripId);
     // As on the server: whoever had access keeps it.
     ended.add(tripId);
   }

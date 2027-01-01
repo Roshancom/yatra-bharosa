@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/domain/app_mode.dart';
 import '../core/theme/app_theme.dart';
 import '../features/family/presentation/controllers/sharing_controllers.dart';
+import '../features/profile_photo/profile_photo_di.dart';
 import '../features/settings/presentation/app_mode_controller.dart';
 import '../features/trips/presentation/controllers/trip_tracking_controllers.dart';
 import 'router/app_router.dart';
@@ -21,6 +22,7 @@ class YatraBharosaApp extends ConsumerWidget {
     ref.listen(trackingLifecycleProvider, (_, _) {});
     ref.listen(trackerStatusProvider, (_, _) {});
     ref.listen(syncSchedulerProvider, (_, _) {});
+    ref.listen(profilePhotoSchedulerProvider, (_, _) {});
 
     return MaterialApp.router(
       title: 'Yatra Bharosa',

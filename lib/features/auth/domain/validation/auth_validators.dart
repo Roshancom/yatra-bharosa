@@ -75,7 +75,7 @@ abstract final class AuthValidators {
 
   static String? city(String? value) {
     final city = (value ?? '').trim();
-    if (city.isEmpty) return 'Enter your city';
+    if (city.isEmpty) return 'Enter your permanent address';
     if (city.length > 80) return 'Use at most 80 characters';
     return null;
   }

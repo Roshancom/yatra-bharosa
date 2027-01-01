@@ -24,6 +24,7 @@ import 'package:yatra_bharosa/features/places/places_di.dart';
 import 'package:yatra_bharosa/features/settings/settings_di.dart';
 import 'package:yatra_bharosa/features/trips/data/local/drift_recorded_trip_repository.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
+import 'package:yatra_bharosa/features/trips/trips_di.dart';
 
 import '../test/fakes/fake_auth_repository.dart';
 import '../test/fakes/fake_places.dart';
@@ -105,24 +106,29 @@ void main() {
       'start screen',
       () async => find.text('Where to?').evaluate().isNotEmpty,
     );
-    await tap('DESTINATION');
-    await waitFor(
-      'place picker',
-      () async => find.byKey(const Key('place-search')).evaluate().isNotEmpty,
-    );
-    await tester.enterText(find.byKey(const Key('place-search')), 'Pokhara');
-    final suggestion = find.widgetWithText(ListTile, 'Pokhara');
-    await waitFor(
-      'place suggestion',
-      () async => suggestion.evaluate().isNotEmpty,
-    );
-    await tester.tap(suggestion);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tap('Confirm');
-    await waitFor(
-      'start screen after picking',
-      () async => find.byKey(const Key('place-search')).evaluate().isEmpty,
-    );
+    for (final (field, name) in const [
+      ('FROM', 'Kathmandu'),
+      ('DESTINATION', 'Pokhara'),
+    ]) {
+      await tap(field);
+      await waitFor(
+        'place picker',
+        () async => find.byKey(const Key('place-search')).evaluate().isNotEmpty,
+      );
+      await tester.enterText(find.byKey(const Key('place-search')), name);
+      final suggestion = find.widgetWithText(ListTile, name);
+      await waitFor(
+        'place suggestion',
+        () async => suggestion.evaluate().isNotEmpty,
+      );
+      await tester.tap(suggestion);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tap('Confirm');
+      await waitFor(
+        'start screen after picking',
+        () async => find.byKey(const Key('place-search')).evaluate().isEmpty,
+      );
+    }
     await tap('Start travel');
     await waitFor(
       'live screen',
@@ -165,8 +171,16 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
 
-    // Pause: the service stops and no points are added.
-    await tap('Pause recording');
+    // Pause (as from the notification) with another screen open: the service
+    // stops and no points are added.
+    await tap('Home');
+    await waitFor(
+      'start screen again',
+      () async => find.text('Open').evaluate().isNotEmpty,
+    );
+    await ProviderScope.containerOf(tester.element(find.text('Open')))
+        .read(tripTrackingCoordinatorProvider)
+        .pause((await trip()).id);
     await waitFor(
       'paused',
       () async => (await trip()).phase == TripPhase.paused,
@@ -184,8 +198,8 @@ void main() {
     );
     _mark('pause ok');
 
-    // Resume: a new segment, recording again.
-    await tap('Resume recording');
+    // Opening the live trip resumes it: a new segment, recording again.
+    await tap('Open');
     await waitFor(
       'service running',
       () async => await FlutterForegroundTask.isRunningService,
@@ -215,7 +229,9 @@ void main() {
     );
     await waitFor(
       'detail screen',
-      () async => find.text('Completed').evaluate().isNotEmpty,
+      () async =>
+          find.text('Completed').evaluate().isNotEmpty ||
+          find.text('Incomplete').evaluate().isNotEmpty,
     );
     expect(await FlutterForegroundTask.isRunningService, isFalse);
     final done = (await device.watchCompletedTrips().first).first;

@@ -1,12 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yatra_bharosa/core/device/phone_dialer.dart';
 import 'package:yatra_bharosa/core/error/app_failure.dart';
 import 'package:yatra_bharosa/features/family/domain/entities/shared_trip.dart';
 import 'package:yatra_bharosa/features/family/domain/repositories/shared_trip_repository.dart';
-import 'package:yatra_bharosa/features/family/domain/sharing/sync_status.dart';
-import 'package:yatra_bharosa/features/family/presentation/controllers/sharing_controllers.dart';
+import 'package:yatra_bharosa/features/family/family_di.dart';
+import 'package:yatra_bharosa/features/family/presentation/controllers/family_controllers.dart';
 import 'package:yatra_bharosa/features/trips/domain/entities/recorded_trip.dart';
-import 'package:yatra_bharosa/features/trips/domain/entities/track_point.dart';
 import 'package:yatra_bharosa/features/trips/domain/tracking/trip_format.dart';
 
 import '../fakes/fake_family.dart';
@@ -48,6 +49,24 @@ SharedTrip _sharedTrip({DateTime? syncedAt}) => SharedTrip(
   lastSyncedAt: syncedAt ?? testNow.subtract(const Duration(seconds: 30)),
   pointCount: 1,
 );
+
+/// A trip being recorded, shared with [shareWith] when not empty.
+RecordedTrip _recording({Set<String> shareWith = const {}}) => RecordedTrip(
+  id: 'trip-1',
+  originLabel: 'Kathmandu',
+  destinationLabel: 'Pokhara',
+  phase: TripPhase.recording,
+  startedAt: testNow.subtract(const Duration(hours: 1)),
+  shareState: shareWith.isEmpty ? ShareState.none : ShareState.active,
+  shareWith: shareWith,
+);
+
+Future<void> _openLiveTrip(WidgetTester tester, TripFakes trips) async {
+  await _openSignedIn(tester, trips);
+  if (find.text('End trip').evaluate().isEmpty) {
+    await _tapVisible(tester, find.text('Open'));
+  }
+}
 
 void main() {
   setUpAll(preloadTestFonts);
@@ -188,8 +207,9 @@ void main() {
     expect(trips.sharing.shares[trip.id], {'aama-id'});
     expect(trip.shareState, ShareState.active);
     expect(find.text('Trip shared with 1.'), findsOneWidget);
-    expect(find.text('Family sharing'), findsOneWidget);
-    expect(find.text('Shared'), findsOneWidget);
+    expect(find.text('Shared with'), findsOneWidget);
+    expect(find.text('Aama'), findsOneWidget);
+    expect(find.text('Dai'), findsNothing);
   });
 
   testWidgets('if sharing fails the trip still records and says why', (
@@ -208,35 +228,189 @@ void main() {
     expect(trip.phase, TripPhase.recording);
     expect(trip.shareState, ShareState.none);
     expect(find.textContaining('sharing failed'), findsOneWidget);
-    expect(find.text('Not shared'), findsOneWidget);
+    expect(find.text('Shared with'), findsNothing);
+    expect(find.text('Share with family'), findsOneWidget);
   });
 
-  testWidgets('the traveller shares from the live trip, then stops sharing', (
+  testWidgets('live trip: "Share with family" above "End trip", then every '
+      'chosen member is listed, and stopping brings the button back', (
+    tester,
+  ) async {
+    final trips = TripFakes();
+    trips.family.members_.addAll([
+      FakeFamilyRepository.guardian('aama-id', 'Aama'),
+      FakeFamilyRepository.guardian('dai-id', 'Dai'),
+      FakeFamilyRepository.guardian('bua-id', 'Bua'),
+    ]);
+    trips.repository.seed(_recording());
+    await _openLiveTrip(tester, trips);
+
+    final share = find.text('Share with family');
+    expect(find.text('Shared with'), findsNothing);
+    expect(
+      tester.getTopLeft(share).dy,
+      lessThan(tester.getTopLeft(find.text('End trip')).dy),
+    );
+    // Nothing else between them.
+    expect(find.text('Resume recording'), findsNothing);
+
+    await _tapVisible(tester, share);
+    expect(find.text('Bua'), findsOneWidget);
+    await tester.tap(find.text('Aama'));
+    await tester.tap(find.text('Dai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share with 2'));
+    await tester.pumpAndSettle();
+    expect(trips.sharing.shares['trip-1'], {'aama-id', 'dai-id'});
+    expect(find.text('Shared with'), findsOneWidget);
+    expect(find.text('Aama'), findsOneWidget);
+    expect(find.text('Dai'), findsOneWidget);
+    expect(find.text('Mother'), findsNWidgets(2));
+    expect(find.text('Bua'), findsNothing);
+
+    // Partly shared: the card and the button, which offers only the rest and
+    // keeps those already included.
+    expect(
+      tester.getTopLeft(share).dy,
+      lessThan(tester.getTopLeft(find.text('End trip')).dy),
+    );
+    await _tapVisible(tester, share);
+    final picker = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: picker, matching: find.text('Aama')),
+      findsNothing,
+    );
+    await tester.tap(find.descendant(of: picker, matching: find.text('Bua')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share with 1'));
+    await tester.pumpAndSettle();
+    expect(trips.sharing.shares['trip-1'], {'aama-id', 'dai-id', 'bua-id'});
+    // Everyone is included: only the card.
+    for (final name in ['Aama', 'Dai', 'Bua']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(share, findsNothing);
+    for (final gone in [
+      'Change people',
+      'Stop sharing',
+      'Upload',
+      'Last synchronised',
+      'Saved, not yet sent',
+    ]) {
+      expect(find.text(gone), findsNothing);
+    }
+
+    // Sharing stops: the screen follows at once.
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('End trip')),
+    );
+    await container.read(tripShareSyncProvider).stopSharing('trip-1');
+    await tester.pumpAndSettle();
+    expect(trips.sharing.shares['trip-1'], isEmpty);
+    expect(find.text('Shared with'), findsNothing);
+    expect(share, findsOneWidget);
+    expect(trips.repository.all.single.phase, TripPhase.recording);
+  });
+
+  testWidgets('live trip: removing the only member from the family brings '
+      'the button back', (tester) async {
+    final trips = TripFakes();
+    trips.family.members_.add(FakeFamilyRepository.guardian('aama-id', 'Aama'));
+    trips.sharing.shares['trip-1'] = {'aama-id'};
+    trips.repository.seed(_recording(shareWith: {'aama-id'}));
+    await _openLiveTrip(tester, trips);
+    expect(find.text('Shared with'), findsOneWidget);
+
+    trips.family.members_.clear();
+    ProviderScope.containerOf(tester.element(find.text('End trip')))
+        .invalidate(familyMembersProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('Shared with'), findsNothing);
+    expect(find.text('Share with family'), findsOneWidget);
+  });
+
+  testWidgets('live trip: with no family connected the button opens the '
+      'family screen', (tester) async {
+    final trips = TripFakes();
+    trips.repository.seed(_recording());
+    await _openLiveTrip(tester, trips);
+    await _tapVisible(tester, find.text('Share with family'));
+    expect(find.text('Invite a family member'), findsOneWidget);
+  });
+
+  testWidgets('live trip: a member shows their numbers; tapping them offers '
+      'to dial', (tester) async {
+    final trips = TripFakes();
+    trips.family.members_.addAll([
+      FakeFamilyRepository.guardian(
+        'aama-id',
+        'Aama',
+        phone: '+9779800000001',
+        emergency: '+9779800000002',
+      ),
+      FakeFamilyRepository.guardian('dai-id', 'Dai'),
+    ]);
+    trips.sharing.shares['trip-1'] = {'aama-id', 'dai-id'};
+    trips.repository.seed(_recording(shareWith: {'aama-id', 'dai-id'}));
+    final dialled = <String>[];
+    var hasDialer = true;
+    usePhoneViewport(tester);
+    final fakes = signedInFakes();
+    await pumpApp(
+      tester,
+      buildTestApp(
+        auth: fakes.auth,
+        profiles: fakes.profiles,
+        trips: trips,
+        overrides: [
+          phoneDialerProvider.overrideWithValue((number) async {
+            dialled.add(number);
+            return hasDialer;
+          }),
+        ],
+      ),
+    );
+    if (find.text('End trip').evaluate().isEmpty) {
+      await _tapVisible(tester, find.text('Open'));
+    }
+    expect(
+      find.text('Mother\nContact: +9779800000001\nEmergency: +9779800000002'),
+      findsOneWidget,
+    );
+    expect(find.text('Mother'), findsOneWidget, reason: 'no empty fields');
+
+    await _tapVisible(tester, find.text('Aama'));
+    expect(dialled, isEmpty);
+    await tester.tap(find.text('Call family'));
+    await tester.pumpAndSettle();
+    expect(dialled, ['+9779800000001']);
+    expect(find.text('Call family'), findsNothing);
+
+    hasDialer = false;
+    await _tapVisible(tester, find.text('Aama'));
+    await tester.tap(find.text('Call emergency number'));
+    await tester.pumpAndSettle();
+    expect(dialled.last, '+9779800000002');
+    expect(find.textContaining('dialer could not be opened'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await _tapVisible(tester, find.text('Dai'));
+    expect(find.text('No phone number available'), findsOneWidget);
+    expect(find.text('Call family'), findsNothing);
+    expect(find.text('Call emergency number'), findsNothing);
+  });
+
+  testWidgets('live trip offline: the people saved with the trip are listed', (
     tester,
   ) async {
     final trips = TripFakes();
     trips.family.members_.add(FakeFamilyRepository.guardian('aama-id', 'Aama'));
-    await _openSignedIn(tester, trips);
-    await pickPlace(tester, field: 'FROM', name: 'Kathmandu');
-    await pickPlace(tester, field: 'DESTINATION', name: 'Pokhara');
-    await _tapVisible(tester, find.text('Start travel'));
-    final id = trips.repository.all.single.id;
-
-    await _tapVisible(tester, find.text('Share with family'));
-    await tester.tap(find.text('Aama').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Share with 1'));
-    await tester.pumpAndSettle();
-    expect(trips.sharing.shares[id], {'aama-id'});
-    expect(find.text('Aama'), findsOneWidget, reason: 'listed as shared with');
-
-    await _tapVisible(tester, find.text('Stop sharing'));
-    await tester.tap(find.widgetWithText(TextButton, 'Stop sharing'));
-    await tester.pumpAndSettle();
-    expect(trips.sharing.shares[id], isEmpty);
-    expect(trips.repository.all.single.shareState, ShareState.stopped);
-    expect(find.text('Not shared'), findsOneWidget);
-    expect(trips.repository.all.single.phase, TripPhase.recording);
+    trips.sharing.failWith = const NetworkFailure();
+    trips.repository.seed(_recording(shareWith: {'aama-id'}));
+    await _openLiveTrip(tester, trips);
+    expect(find.text('Aama'), findsOneWidget);
+    expect(find.text('Share with family'), findsNothing);
   });
 
   testWidgets('a guardian follows a shared trip live until sharing stops', (
@@ -264,11 +438,12 @@ void main() {
     await tester.tap(find.text('Abhibhavak'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Shared with you'), findsOneWidget);
-    expect(find.text('Sita'), findsOneWidget);
+    expect(find.text('Shared trip with you'), findsOneWidget);
+    // The trip card and the "Following" row.
+    expect(find.text('Sita', skipOffstage: false), findsNWidgets(2));
     expect(find.text('Kathmandu'), findsOneWidget);
     expect(find.text('Pokhara'), findsOneWidget);
-    await tester.tap(find.text('Sita'));
+    await tester.tap(find.text('Sita').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Live'), findsOneWidget);
@@ -319,69 +494,6 @@ void main() {
 
     expect(find.text('No recent update'), findsOneWidget);
     expect(find.textContaining('Last known position is from'), findsOneWidget);
-  });
-
-  testWidgets('offline, the traveller sees points kept on the phone and the '
-      'next retry', (tester) async {
-    final trips = TripFakes();
-    final trip = trips.repository.seed(
-      RecordedTrip(
-        id: 'trip-1',
-        originLabel: 'Kathmandu',
-        destinationLabel: 'Pokhara',
-        phase: TripPhase.recording,
-        startedAt: testNow.subtract(const Duration(hours: 1)),
-        shareState: ShareState.active,
-        lastUploadedAt: testNow.subtract(const Duration(minutes: 30)),
-      ),
-    );
-    for (var i = 0; i < 3; i++) {
-      await trips.repository.appendPoint(
-        TrackPoint(
-          id: 'p$i',
-          tripId: trip.id,
-          segment: 0,
-          recordedAt: testNow.subtract(Duration(minutes: 3 - i)),
-          latitude: 27.7,
-          longitude: 85.3,
-          accuracyM: 5,
-        ),
-        distanceDeltaM: 10,
-      );
-    }
-    usePhoneViewport(tester);
-    final fakes = signedInFakes();
-    await pumpApp(
-      tester,
-      buildTestApp(
-        auth: fakes.auth,
-        profiles: fakes.profiles,
-        trips: trips,
-        overrides: [
-          syncStatusProvider.overrideWith(
-            (ref) => Stream.value(
-              SyncStatus(
-                state: SyncState.offline,
-                networkAvailable: false,
-                lastFailure: const NetworkFailure(),
-                nextAttemptAt: testNow.add(const Duration(seconds: 40)),
-                consecutiveFailures: 4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (find.text('Family sharing').evaluate().isEmpty) {
-      await _tapVisible(tester, find.text('Open'));
-    }
-    await tester.ensureVisible(find.text('Family sharing'));
-    expect(find.text('Offline, retry in 40 s'), findsOneWidget);
-    expect(find.text('3 points'), findsOneWidget);
-    expect(find.textContaining('(30 min ago)'), findsOneWidget);
-    expect(find.textContaining('No internet. Points are kept'), findsOneWidget);
-    expect(find.text('Retry now'), findsOneWidget);
   });
 
   testWidgets('a backlog arriving after time offline is shown as catching up, '

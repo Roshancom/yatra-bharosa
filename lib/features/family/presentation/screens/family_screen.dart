@@ -14,6 +14,7 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../trips/domain/tracking/trip_format.dart';
 import '../../domain/entities/family_invite.dart';
+import '../../../profile_photo/profile_photo_di.dart';
 import '../../domain/entities/family_member.dart';
 import '../../family_di.dart';
 import '../controllers/family_controllers.dart';
@@ -211,6 +212,7 @@ class FamilyScreen extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: PersonTile(
         name: m.name,
+        photo: watchPhotoThumbnail(ref, m.photoPath),
         subtitle: m.subtitle,
         avatarColor: AvatarPalette.at(i),
         trailing: IconButton(

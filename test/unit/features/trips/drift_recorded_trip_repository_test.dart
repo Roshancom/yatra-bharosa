@@ -153,6 +153,22 @@ void main() {
     );
   });
 
+  test('how the trip ended is stored and survives sharing updates', () async {
+    final trip = await start();
+    expect(trip.arrived, isNull);
+    await sita.endTrip(trip.id, now: _at(80), arrived: false);
+    await device.setShareState(trip.id, ShareState.stopped);
+    // A new repository reads it from the database, as after a restart.
+    final again = DriftRecordedTripRepository.forOwner(
+      db,
+      ownerId: 'user-sita',
+    );
+    expect((await again.trip(trip.id))!.isIncomplete, isTrue);
+    // Ending twice does not change the answer.
+    await sita.endTrip(trip.id, now: _at(81), arrived: true);
+    expect((await again.trip(trip.id))!.isIncomplete, isTrue);
+  });
+
   test('appendPoint accumulates distance and keeps points in order', () async {
     final trip = await start();
     expect(

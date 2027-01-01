@@ -186,12 +186,16 @@ void main() {
     expect(find.text('To Pokhara'), findsOneWidget);
   });
 
-  testWidgets('a browser trip says the tab must stay open', (tester) async {
+  testWidgets('the live trip has no pause button and no text about keeping '
+      'the browser tab open', (tester) async {
     final trips = TripFakes();
     trips.tracker.recordsInBackground = false;
     await _plan(tester, trips);
     await _tap(tester, _start);
-    expect(find.textContaining('Keep this browser tab open'), findsOneWidget);
+    expect(find.text('End trip'), findsOneWidget);
+    expect(find.text('Pause recording'), findsNothing);
+    expect(find.textContaining('browser tab'), findsNothing);
     expect(find.textContaining('app closed'), findsNothing);
+    expect(trips.tracker.running, isTrue);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/presentation/avatar_palette.dart';
@@ -5,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/person_tile.dart';
 import '../../../../core/widgets/status_chip.dart';
+import '../../../profile_photo/profile_photo_di.dart';
 import '../../domain/entities/family_member.dart';
 import '../../domain/entities/shared_trip.dart';
 import '../../domain/repositories/shared_trip_repository.dart';
@@ -63,7 +65,7 @@ class LiveStatusChip extends StatelessWidget {
   }
 }
 
-/// Active / Completed / Cancelled.
+/// Active / Completed / Incomplete / Cancelled.
 class SharedTripStatusChip extends StatelessWidget {
   const SharedTripStatusChip({super.key, required this.status});
 
@@ -79,6 +81,10 @@ class SharedTripStatusChip extends StatelessWidget {
       label: 'Completed',
       tone: StatusChipTone.scheduled,
     ),
+    SharedTripStatus.incomplete => const StatusChip(
+      label: 'Incomplete',
+      tone: StatusChipTone.warning,
+    ),
     SharedTripStatus.cancelled => const StatusChip(
       label: 'Cancelled',
       tone: StatusChipTone.warning,
@@ -87,7 +93,7 @@ class SharedTripStatusChip extends StatelessWidget {
 }
 
 /// Multi-select list of the traveller's family (guardians), for sharing.
-class GuardianChooser extends StatelessWidget {
+class GuardianChooser extends ConsumerWidget {
   const GuardianChooser({
     super.key,
     required this.guardians,
@@ -100,11 +106,12 @@ class GuardianChooser extends StatelessWidget {
   final ValueChanged<String> onToggle;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
     children: [
       for (var i = 0; i < guardians.length; i++) ...[
         PersonTile(
           name: guardians[i].name,
+          photo: watchPhotoThumbnail(ref, guardians[i].photoPath),
           subtitle: guardians[i].subtitle,
           avatarColor: AvatarPalette.at(i),
           isSelected: selected.contains(guardians[i].userId),
@@ -156,11 +163,11 @@ class _GuardianPickerSheetState extends State<_GuardianPickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Share this trip with', style: AppTheme.h1),
+          Text('Share this trip with family', style: AppTheme.h1),
           const SizedBox(height: 6),
           Text(
-            'They will see this trip\'s route and your live position until '
-            'you stop sharing or end the trip.',
+            'They will see your live position until the trip ends, and can '
+            'still open its route afterwards.',
             style: AppTheme.body,
           ),
           const SizedBox(height: 14),

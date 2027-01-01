@@ -556,6 +556,20 @@ class $LocalTripsTable extends LocalTrips
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _arrivedMeta = const VerificationMeta(
+    'arrived',
+  );
+  @override
+  late final GeneratedColumn<bool> arrived = GeneratedColumn<bool>(
+    'arrived',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("arrived" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -582,6 +596,7 @@ class $LocalTripsTable extends LocalTrips
     plannedDistanceM,
     plannedDurationS,
     shareWith,
+    arrived,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -787,6 +802,12 @@ class $LocalTripsTable extends LocalTrips
         shareWith.isAcceptableOrUnknown(data['share_with']!, _shareWithMeta),
       );
     }
+    if (data.containsKey('arrived')) {
+      context.handle(
+        _arrivedMeta,
+        arrived.isAcceptableOrUnknown(data['arrived']!, _arrivedMeta),
+      );
+    }
     return context;
   }
 
@@ -892,6 +913,10 @@ class $LocalTripsTable extends LocalTrips
         DriftSqlType.string,
         data['${effectivePrefix}share_with'],
       ),
+      arrived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}arrived'],
+      ),
     );
   }
 
@@ -951,6 +976,10 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
   /// kept so a failed share can be repeated. Access itself is decided only by
   /// the server.
   final String? shareWith;
+
+  /// Whether the trip ended at its destination (schema v5). Null while active
+  /// and for trips that ended before this was recorded.
+  final bool? arrived;
   const LocalTripRow({
     required this.id,
     required this.ownerId,
@@ -976,6 +1005,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     this.plannedDistanceM,
     this.plannedDurationS,
     this.shareWith,
+    this.arrived,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1027,6 +1057,9 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     }
     if (!nullToAbsent || shareWith != null) {
       map['share_with'] = Variable<String>(shareWith);
+    }
+    if (!nullToAbsent || arrived != null) {
+      map['arrived'] = Variable<bool>(arrived);
     }
     return map;
   }
@@ -1081,6 +1114,9 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       shareWith: shareWith == null && nullToAbsent
           ? const Value.absent()
           : Value(shareWith),
+      arrived: arrived == null && nullToAbsent
+          ? const Value.absent()
+          : Value(arrived),
     );
   }
 
@@ -1114,6 +1150,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       plannedDistanceM: serializer.fromJson<double?>(json['plannedDistanceM']),
       plannedDurationS: serializer.fromJson<int?>(json['plannedDurationS']),
       shareWith: serializer.fromJson<String?>(json['shareWith']),
+      arrived: serializer.fromJson<bool?>(json['arrived']),
     );
   }
   @override
@@ -1144,6 +1181,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
       'plannedDistanceM': serializer.toJson<double?>(plannedDistanceM),
       'plannedDurationS': serializer.toJson<int?>(plannedDurationS),
       'shareWith': serializer.toJson<String?>(shareWith),
+      'arrived': serializer.toJson<bool?>(arrived),
     };
   }
 
@@ -1172,6 +1210,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     Value<double?> plannedDistanceM = const Value.absent(),
     Value<int?> plannedDurationS = const Value.absent(),
     Value<String?> shareWith = const Value.absent(),
+    Value<bool?> arrived = const Value.absent(),
   }) => LocalTripRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -1209,6 +1248,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
         ? plannedDurationS.value
         : this.plannedDurationS,
     shareWith: shareWith.present ? shareWith.value : this.shareWith,
+    arrived: arrived.present ? arrived.value : this.arrived,
   );
   LocalTripRow copyWithCompanion(LocalTripsCompanion data) {
     return LocalTripRow(
@@ -1268,6 +1308,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
           ? data.plannedDurationS.value
           : this.plannedDurationS,
       shareWith: data.shareWith.present ? data.shareWith.value : this.shareWith,
+      arrived: data.arrived.present ? data.arrived.value : this.arrived,
     );
   }
 
@@ -1297,7 +1338,8 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
           ..write('destinationLng: $destinationLng, ')
           ..write('plannedDistanceM: $plannedDistanceM, ')
           ..write('plannedDurationS: $plannedDurationS, ')
-          ..write('shareWith: $shareWith')
+          ..write('shareWith: $shareWith, ')
+          ..write('arrived: $arrived')
           ..write(')'))
         .toString();
   }
@@ -1328,6 +1370,7 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
     plannedDistanceM,
     plannedDurationS,
     shareWith,
+    arrived,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1356,7 +1399,8 @@ class LocalTripRow extends DataClass implements Insertable<LocalTripRow> {
           other.destinationLng == this.destinationLng &&
           other.plannedDistanceM == this.plannedDistanceM &&
           other.plannedDurationS == this.plannedDurationS &&
-          other.shareWith == this.shareWith);
+          other.shareWith == this.shareWith &&
+          other.arrived == this.arrived);
 }
 
 class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
@@ -1384,6 +1428,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
   final Value<double?> plannedDistanceM;
   final Value<int?> plannedDurationS;
   final Value<String?> shareWith;
+  final Value<bool?> arrived;
   final Value<int> rowid;
   const LocalTripsCompanion({
     this.id = const Value.absent(),
@@ -1410,6 +1455,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     this.plannedDistanceM = const Value.absent(),
     this.plannedDurationS = const Value.absent(),
     this.shareWith = const Value.absent(),
+    this.arrived = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalTripsCompanion.insert({
@@ -1437,6 +1483,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     this.plannedDistanceM = const Value.absent(),
     this.plannedDurationS = const Value.absent(),
     this.shareWith = const Value.absent(),
+    this.arrived = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        ownerId = Value(ownerId),
@@ -1469,6 +1516,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     Expression<double>? plannedDistanceM,
     Expression<int>? plannedDurationS,
     Expression<String>? shareWith,
+    Expression<bool>? arrived,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1496,6 +1544,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
       if (plannedDistanceM != null) 'planned_distance_m': plannedDistanceM,
       if (plannedDurationS != null) 'planned_duration_s': plannedDurationS,
       if (shareWith != null) 'share_with': shareWith,
+      if (arrived != null) 'arrived': arrived,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1525,6 +1574,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     Value<double?>? plannedDistanceM,
     Value<int?>? plannedDurationS,
     Value<String?>? shareWith,
+    Value<bool?>? arrived,
     Value<int>? rowid,
   }) {
     return LocalTripsCompanion(
@@ -1552,6 +1602,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
       plannedDistanceM: plannedDistanceM ?? this.plannedDistanceM,
       plannedDurationS: plannedDurationS ?? this.plannedDurationS,
       shareWith: shareWith ?? this.shareWith,
+      arrived: arrived ?? this.arrived,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1631,6 +1682,9 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
     if (shareWith.present) {
       map['share_with'] = Variable<String>(shareWith.value);
     }
+    if (arrived.present) {
+      map['arrived'] = Variable<bool>(arrived.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1664,6 +1718,7 @@ class LocalTripsCompanion extends UpdateCompanion<LocalTripRow> {
           ..write('plannedDistanceM: $plannedDistanceM, ')
           ..write('plannedDurationS: $plannedDurationS, ')
           ..write('shareWith: $shareWith, ')
+          ..write('arrived: $arrived, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2619,6 +2674,7 @@ typedef $$LocalTripsTableCreateCompanionBuilder = LocalTripsCompanion Function({
   Value<double?> plannedDistanceM,
   Value<int?> plannedDurationS,
   Value<String?> shareWith,
+  Value<bool?> arrived,
   Value<int> rowid,
 });
 typedef $$LocalTripsTableUpdateCompanionBuilder = LocalTripsCompanion Function({
@@ -2646,6 +2702,7 @@ typedef $$LocalTripsTableUpdateCompanionBuilder = LocalTripsCompanion Function({
   Value<double?> plannedDistanceM,
   Value<int?> plannedDurationS,
   Value<String?> shareWith,
+  Value<bool?> arrived,
   Value<int> rowid,
 });
 
@@ -2807,6 +2864,11 @@ class $$LocalTripsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get arrived => $composableBuilder(
+    column: $table.arrived,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> localLocationPointsRefs(
     Expression<bool> Function($$LocalLocationPointsTableFilterComposer f) f,
   ) {
@@ -2961,6 +3023,11 @@ class $$LocalTripsTableOrderingComposer
     column: $table.shareWith,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get arrived => $composableBuilder(
+    column: $table.arrived,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalTripsTableAnnotationComposer
@@ -3076,6 +3143,9 @@ class $$LocalTripsTableAnnotationComposer
   GeneratedColumn<String> get shareWith =>
       $composableBuilder(column: $table.shareWith, builder: (column) => column);
 
+  GeneratedColumn<bool> get arrived =>
+      $composableBuilder(column: $table.arrived, builder: (column) => column);
+
   Expression<T> localLocationPointsRefs<T extends Object>(
     Expression<T> Function($$LocalLocationPointsTableAnnotationComposer a) f,
   ) {
@@ -3155,6 +3225,7 @@ class $$LocalTripsTableTableManager
                 Value<double?> plannedDistanceM = const Value.absent(),
                 Value<int?> plannedDurationS = const Value.absent(),
                 Value<String?> shareWith = const Value.absent(),
+                Value<bool?> arrived = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalTripsCompanion(
                 id: id,
@@ -3181,6 +3252,7 @@ class $$LocalTripsTableTableManager
                 plannedDistanceM: plannedDistanceM,
                 plannedDurationS: plannedDurationS,
                 shareWith: shareWith,
+                arrived: arrived,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3209,6 +3281,7 @@ class $$LocalTripsTableTableManager
                 Value<double?> plannedDistanceM = const Value.absent(),
                 Value<int?> plannedDurationS = const Value.absent(),
                 Value<String?> shareWith = const Value.absent(),
+                Value<bool?> arrived = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalTripsCompanion.insert(
                 id: id,
@@ -3235,6 +3308,7 @@ class $$LocalTripsTableTableManager
                 plannedDistanceM: plannedDistanceM,
                 plannedDurationS: plannedDurationS,
                 shareWith: shareWith,
+                arrived: arrived,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
